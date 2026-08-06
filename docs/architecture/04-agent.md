@@ -1,0 +1,118 @@
+# Scene Planning Agent 설계 v0.1
+
+구현: `packages/agent` (`@previz/agent`).
+관련 스펙: `F-PS-002` (agent & validator), `F-PS-005` (natural-language revision).
+관련 결정: [`ADR-PS-001`](https://app.notion.com/p/3b4346dac45681c1aa20d4822e578668) (WorkflowAgent 채택), [`D-03`, `D-08`, `D-10`](./00-decisions.md), 계약: [`01-scene-graph.md`](./01-scene-graph.md).
+
+런타임 확인 완료: `@ai-sdk/workflow@1.0.55`, `ai@7.0.55`, `workflow@4.8.0` — 전부 정식 릴리스이며 베타 의존이 아니다.
+
+---
+
+## 1. 핵심 원칙: LLM에게 계산을 시키지 않는다
+
+`F-PS-002`의 인수 조건은 “대표 프롬프트 10개 중 8개 이상 valid output”이다. 이 수치를 지배하는 것은 모델 품질이 아니라 **모델에게 무엇을 요구하느냐**다.
+
+LLM이 카메라 위치·시선 벡터·샷 시작 시각·총 길이를 직접 만들면, 하나만 어긋나도 불변식이 깨진다. 그래서 **LLM은 의도만 낸다.**
+
+```
+프롬프트 ──LLM──▶ SceneDraft ──materialize()──▶ SceneGraph ──clamp()──▶ validate()
+                  (의도)        (결정론적, 순수)     (계약)
+```
+
+`SceneDraft`는 `SceneGraph`에서 **계산 가능한 모든 것을 뺀** 형태다.
+
+| LLM이 내는 것 | `materialize()`가 채우는 것 |
+| --- | --- |
+| 배우 이름, 지면 위치 `[x, z]` | `actor.id`, `label`, `colorTag`, `heightM` 기본값, `position`의 `y = 0` |
+| 소품 종류·크기·지면 위치 | `prop.id` |
+| 샷별 `framing` / `move` / `subject` / `easing` | `camera.start` / `camera.end` (`resolveCamera`) |
+| 샷별 `durationSec` | `shot.index`, `shot.startSec`, `meta.totalDurationSec` |
+| beat의 action·대상·샷 내 상대 순서 | `beat.id`, 절대 `startSec`, 샷 구간 안으로의 배치 |
+
+좌표는 **지면 2D `[x, z]`만** 받는다. 배우와 소품은 지면에 있고 `y`는 파생값이다. 3D 벡터를 요구하지 않는 것만으로 실패 원인 하나가 통째로 사라진다.
+
+`materialize()`는 순수 함수이며 `@previz/scene-graph`에 둔다. 에이전트 패키지가 아니라 계약 패키지의 일부다 — 런타임·테스트도 draft에서 그래프를 만들 수 있어야 한다.
+
+---
+
+## 2. 툴 두 개
+
+`WorkflowAgent`의 툴 execute는 `'use step'`으로 durable step화한다 (ADR-PS-001).
+
+### `plan_scene`
+
+- 입력: 사용자 프롬프트 원문.
+- 출력: `SceneDraft` (zod 구조화 출력).
+- 처리: `materialize` → `clamp` → `validate`. 실패 시 **repair 1회** (§3).
+- 결과: 유효한 `SceneGraph` + `ClampReport[]`, 또는 reason code.
+
+### `revise_scene`
+
+- 입력: 현재 `SceneGraph` + 사용자 발화.
+- 출력: **`PatchOp[]`만.** 전체 그래프를 다시 내게 하지 않는다.
+- 처리: `applyPatch` (원자적 적용 → normalize → clamp → validate).
+- 결과: 새 `SceneGraph` + 적용된 op 목록, 또는 롤백 + reason code.
+
+전체 그래프 재생성을 금지하는 것이 `F-PS-005`의 “영향을 받는 노드만 patch” 요구를 **구조적으로** 만족시키는 방법이다. 모델에게 “나머지는 그대로 두라”고 부탁하는 방식은 지켜지지 않는다.
+
+이 두 개가 사용자-facing 툴의 전부다. export와 analytics는 에이전트 툴이 아니라 하류 소비자다.
+
+---
+
+## 3. Repair 루프 — 정확히 1회
+
+`F-PS-002` 정상 동작: `parsing → validating → repairing → ready | failed`.
+
+1. 1차 출력이 `validate()`를 통과하면 끝.
+2. 실패하면 **`ValidationIssue[]`를 그대로** 모델에 되먹인다 (사람 말로 요약하지 않는다 — `invariant`, `path`, `message`가 모델에게 가장 유용한 신호다). 프롬프트가 아니라 **직전 출력을 고치라고** 지시한다.
+3. 2차도 실패하면 중단하고 reason code를 낸다. 3차는 없다 — 첫 preview P50 90초 예산 안에서 무한 재시도는 사치다.
+
+`repair rate`를 계측한다 (F-PS-002 이벤트). repair율이 높으면 프롬프트가 아니라 §1의 draft 경계를 다시 봐야 한다는 신호다.
+
+---
+
+## 4. 범위 축소는 모델이 아니라 코드가 한다 (D-08)
+
+시스템 프롬프트에 상한을 적되, **그것을 신뢰하지 않는다.** 초과 출력은 `clamp()`가 의미를 보존하며 줄이고 `ClampReport`를 낸다.
+
+에이전트의 책임은 축소를 막는 것이 아니라 **축소를 사용자에게 말하는 것**이다. `ClampReport[]`의 `humanMessage`를 채팅에 그대로 흘린다. P-09(배우 4명·30초)가 조용히 2명·15초가 되면 그 프롬프트는 게이트에서 FAIL이다.
+
+HITL(`needsApproval`)은 v0.1에 넣지 않는다. 축소를 승인받으려 멈추면 “3분 내 첫 재생”이 깨진다. 먼저 만들고, 무엇을 줄였는지 보여 주고, 사용자가 말로 되돌리게 한다 — 그것이 이 제품의 루프다.
+
+---
+
+## 5. 스트리밍과 내구성
+
+- 출력은 `getWritable()` + `WorkflowChatTransport`로 Studio 채팅에 연결한다. 생성 중 새로고침해도 이어진다 (ADR-PS-001 근거).
+- 생성 단계(`parsing`/`validating`/`repairing`)를 진행 상태로 흘린다 — `US-PS-002`, 그리고 UX 원칙 3(“에이전트 작업 중에도 진행 상태를 보여 도파민을 끊지 않는다”).
+- `runtimeContext` / `toolsContext`에는 **직렬화 가능한 값만** 넣는다. Supabase 클라이언트·DB 핸들 금지 (ADR-PS-001 트레이드오프). 저장은 워크플로 바깥에서 `projectId`/`versionId`로 한다.
+
+---
+
+## 6. 실패는 언제나 말이 된다
+
+`01-scene-graph.md` §6의 reason code를 그대로 쓴다. 어떤 경로로도 **조용한 no-op으로 끝나지 않는다** (US-PS-004/005).
+
+- `unsupported_action` — 지원 5종을 안내하고 가장 가까운 해석을 제안한다. P-10(공중제비·검·폭발)이 이 경로다.
+- `ambiguous_revision` — 되묻거나, 적용한 해석을 명시한다. R-05(“더 극적으로”)가 이 경로다.
+- 운영 reason code와 사용자 문구를 분리한다 (F-PS-002 인수 조건).
+
+---
+
+## 7. 테스트 (D-10)
+
+인수 조건을 그대로 테스트 이름에 박는다.
+
+| 테스트 | 근거 |
+| --- | --- |
+| `materialize`가 draft에서 유효한 그래프를 만든다 (fixture별) | F-PS-002 |
+| invalid graph가 런타임에 전달되지 않는다 | F-PS-002 인수 조건 |
+| 같은 입력이 안정적인 범위·구조를 낸다 | F-PS-002 인수 조건 |
+| `revise_scene`이 그래프 전체가 아니라 `PatchOp[]`만 낸다 | F-PS-005 |
+| 실패가 사용자 문구와 reason code로 분리된다 | F-PS-002 인수 조건 |
+| 대표 프롬프트 10종 중 8개 이상 통과 | 릴리스 게이트 |
+
+LLM 호출이 들어가는 테스트는 두 층으로 나눈다.
+
+- **결정론 층** (기본 CI): `materialize`·`clamp`·`applyPatch`·reason code 매핑은 모델 없이 전부 테스트한다. 실패 사례를 고정 draft/op JSON으로 박아 둔다.
+- **모델 층** (수동·주기 실행): 대표 프롬프트 10종 하네스. 느리고 비용이 들며 결정론적이지 않으므로 일반 CI에 넣지 않고, 통과 수치를 기록한다.
