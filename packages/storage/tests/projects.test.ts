@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
-import { freshSessionId } from "./support/fixtures"
+import type { ProjectStatus } from "../src/types"
+import { buildGeneratedVersion, freshSessionId } from "./support/fixtures"
 import {
   deleteProjects,
   ensureStackReachable,
@@ -129,5 +130,157 @@ describe("listProjects", () => {
     expect(ownResult.value.every((p) => p.ownerSessionId === ownerSessionId)).toBe(
       true
     )
+  })
+})
+
+describe("updateProjectStatus", () => {
+  it("F-PS-010 · draft, ready, export failed 상태를 구분한다 — owner can move draft → ready → failed", async () => {
+    const project = await createTestProject()
+    expect(project.status).toBe("draft")
+
+    const toReady = await store.updateProjectStatus(
+      project.id,
+      project.ownerSessionId,
+      "ready"
+    )
+    expect(toReady.ok).toBe(true)
+    if (!toReady.ok) return
+    expect(toReady.value.status).toBe("ready")
+
+    const toFailed = await store.updateProjectStatus(
+      project.id,
+      project.ownerSessionId,
+      "failed"
+    )
+    expect(toFailed.ok).toBe(true)
+    if (!toFailed.ok) return
+    expect(toFailed.value.status).toBe("failed")
+  })
+
+  it("F-PS-010 · 타 사용자 프로젝트에 접근할 수 없다 — a non-owner gets not_found and the row is unchanged", async () => {
+    const project = await createTestProject()
+    const otherSessionId = freshSessionId()
+
+    const result = await store.updateProjectStatus(
+      project.id,
+      otherSessionId,
+      "ready"
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.kind).toBe("not_found")
+
+    const stillOwned = await store.getProject(project.id, project.ownerSessionId)
+    expect(stillOwned.ok).toBe(true)
+    if (!stillOwned.ok) return
+    expect(stillOwned.value?.status).toBe("draft")
+  })
+
+  it("F-PS-010 · rejects a status value outside draft/ready/failed", async () => {
+    const project = await createTestProject()
+
+    const result = await store.updateProjectStatus(
+      project.id,
+      project.ownerSessionId,
+      "archived" as unknown as ProjectStatus
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.kind).not.toBe("not_found")
+
+    const stillOwned = await store.getProject(project.id, project.ownerSessionId)
+    expect(stillOwned.ok).toBe(true)
+    if (!stillOwned.ok) return
+    expect(stillOwned.value?.status).toBe("draft")
+  })
+
+  it("F-PS-010 · 최근 수정 순으로 목록이 표시된다 — updated_at advances so listProjects ordering changes", async () => {
+    const ownerSessionId = freshSessionId()
+    const first = await createTestProject({ ownerSessionId, title: "첫 번째" })
+    const second = await createTestProject({ ownerSessionId, title: "두 번째" })
+
+    const statusChange = await store.updateProjectStatus(
+      first.id,
+      ownerSessionId,
+      "ready"
+    )
+    expect(statusChange.ok).toBe(true)
+    if (!statusChange.ok) return
+    expect(new Date(statusChange.value.updatedAt).getTime()).toBeGreaterThan(
+      new Date(first.updatedAt).getTime()
+    )
+
+    const result = await store.listProjects(ownerSessionId)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.map((p) => p.id)).toEqual([first.id, second.id])
+  })
+})
+
+describe("deleteProject", () => {
+  it("F-PS-010 · 소유자만 프로젝트를 삭제할 수 있다 — owner deletes a project, cascading to its versions and shares", async () => {
+    const ownerSessionId = freshSessionId()
+    const project = await createTestProject({ ownerSessionId })
+
+    const version = await store.appendVersion(
+      project.id,
+      ownerSessionId,
+      buildGeneratedVersion({ projectId: project.id })
+    )
+    expect(version.ok).toBe(true)
+    if (!version.ok) return
+
+    const share = await store.createShare(project.id, ownerSessionId, version.value.id)
+    expect(share.ok).toBe(true)
+    if (!share.ok) return
+
+    const result = await store.deleteProject(project.id, ownerSessionId)
+    expect(result.ok).toBe(true)
+
+    const { data: projectRows, error: projectError } = await rawClient
+      .from("projects")
+      .select("id")
+      .eq("id", project.id)
+    expect(projectError).toBeNull()
+    expect(projectRows).toEqual([])
+
+    const { data: versionRows, error: versionError } = await rawClient
+      .from("scene_versions")
+      .select("id")
+      .eq("project_id", project.id)
+    expect(versionError).toBeNull()
+    expect(versionRows).toEqual([])
+
+    const { data: shareRows, error: shareError } = await rawClient
+      .from("shares")
+      .select("token")
+      .eq("project_id", project.id)
+    expect(shareError).toBeNull()
+    expect(shareRows).toEqual([])
+  })
+
+  it("F-PS-010 · 타 사용자 프로젝트에 접근할 수 없다 — a non-owner cannot delete, and the row survives", async () => {
+    const project = await createTestProject()
+    const otherSessionId = freshSessionId()
+
+    const result = await store.deleteProject(project.id, otherSessionId)
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.kind).toBe("not_found")
+
+    const stillOwned = await store.getProject(project.id, project.ownerSessionId)
+    expect(stillOwned.ok).toBe(true)
+    if (!stillOwned.ok) return
+    expect(stillOwned.value).not.toBeNull()
+  })
+
+  it("F-PS-010 · deleting a nonexistent project reports not_found rather than throwing", async () => {
+    const result = await store.deleteProject(
+      "00000000-0000-0000-0000-000000000000",
+      freshSessionId()
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.kind).toBe("not_found")
   })
 })

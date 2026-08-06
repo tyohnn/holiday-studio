@@ -57,6 +57,33 @@ export interface ProjectStore {
   /** F-PS-010: a session's own projects, most-recently-updated first. */
   listProjects(ownerSessionId: string): Promise<StorageResult<Project[]>>
 
+  /**
+   * F-PS-010: moves a project between `draft`/`ready`/`failed` (the same
+   * set the `projects_status_check` DB constraint enforces — see
+   * `rows.ts`'s `ProjectStatusSchema`). Fails with `not_found` if
+   * `projectId` isn't owned by `ownerSessionId` (never leaks existence).
+   * `updated_at` advances via the existing `projects_set_updated_at`
+   * trigger — this method does not set it itself.
+   */
+  updateProjectStatus(
+    projectId: string,
+    ownerSessionId: string,
+    status: ProjectStatus
+  ): Promise<StorageResult<Project>>
+
+  /**
+   * F-PS-010: deletes a project the caller owns. Cascades to its
+   * `scene_versions` and `shares` rows (DB-level `on delete cascade`, see
+   * `supabase/migrations/20260806095858_*.sql`). Fails with `not_found` if
+   * `projectId` isn't owned by `ownerSessionId`, or doesn't exist at all —
+   * the two are indistinguishable on purpose, matching every other
+   * ownership-gated method here.
+   */
+  deleteProject(
+    projectId: string,
+    ownerSessionId: string
+  ): Promise<StorageResult<void>>
+
   /** Persists `version` (already constructed via `@previz/scene-graph`'s `createVersion`). Fails with `not_found` if `projectId` isn't owned by `ownerSessionId`. */
   appendVersion(
     projectId: string,

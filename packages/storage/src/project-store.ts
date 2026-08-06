@@ -26,10 +26,12 @@ import {
   parseProjectRow,
   parseShareRow,
   parseVersionRow,
+  ProjectStatusSchema,
   type Project,
 } from "./rows"
 import type {
   CreateProjectInput,
+  ProjectStatus,
   ProjectStore,
   PublicProject,
   ResolvedShare,
@@ -127,6 +129,73 @@ export function createProjectStore(client: SupabaseClient): ProjectStore {
       projects.push(parsed.value)
     }
     return ok(projects)
+  }
+
+  async function updateProjectStatus(
+    projectId: string,
+    ownerSessionId: string,
+    status: ProjectStatus
+  ): Promise<StorageResult<Project>> {
+    const owned = await requireOwnedProject(
+      "updateProjectStatus",
+      projectId,
+      ownerSessionId
+    )
+    if (!owned.ok) return owned
+
+    // Defense in depth against the same set `projects_status_check`
+    // enforces in the DB (rows.ts): reject here, with a StorageError the
+    // caller can branch on, instead of relying solely on a callers-must-not-
+    // lie-to-TypeScript cast to reach a raw Postgres check-violation.
+    const parsedStatus = ProjectStatusSchema.safeParse(status)
+    if (!parsedStatus.success) {
+      return err({
+        kind: "conflict",
+        entity: "project",
+        message:
+          `updateProjectStatus: invalid status "${String(status)}" — ` +
+          `must be one of ${ProjectStatusSchema.options.join(", ")}.`,
+      })
+    }
+
+    // No `.eq("owner_session_id", ...)` filter here: requireOwnedProject
+    // above already proved this session owns projectId (same pattern as
+    // revokeShare's post-ownership-check update). `updated_at` is bumped by
+    // the existing `projects_set_updated_at` trigger
+    // (supabase/migrations/20260806073119_create_projects.sql) — this
+    // method does not set it itself.
+    const { data, error } = await client
+      .from(PROJECTS_TABLE)
+      .update({ status: parsedStatus.data })
+      .eq("id", projectId)
+      .select()
+      .single()
+
+    if (error) return dbError("updateProjectStatus", error)
+    return parseProjectRow(data)
+  }
+
+  async function deleteProject(
+    projectId: string,
+    ownerSessionId: string
+  ): Promise<StorageResult<void>> {
+    const owned = await requireOwnedProject(
+      "deleteProject",
+      projectId,
+      ownerSessionId
+    )
+    if (!owned.ok) return owned
+
+    // Cascades to scene_versions and shares (DB-level `on delete cascade`,
+    // supabase/migrations/20260806095858_*.sql — that migration is also
+    // what made the cascade survive scene_versions' append-only trigger).
+    const { error } = await client
+      .from(PROJECTS_TABLE)
+      .delete()
+      .eq("id", projectId)
+
+    if (error) return dbError("deleteProject", error)
+    return ok(undefined)
   }
 
   function toVersionInsert(projectId: string, version: Version) {
@@ -406,6 +475,8 @@ export function createProjectStore(client: SupabaseClient): ProjectStore {
     createProject,
     getProject,
     listProjects,
+    updateProjectStatus,
+    deleteProject,
     appendVersion,
     listVersions,
     restoreVersion,

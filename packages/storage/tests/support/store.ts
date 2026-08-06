@@ -60,23 +60,31 @@ export async function ensureStackReachable(): Promise<void> {
 }
 
 /**
- * Deletes projects by id, tolerating the one failure mode that isn't a bug:
- * `projects.id` cascades to `scene_versions` (`on delete cascade`), but
- * `scene_versions` also has a trigger that unconditionally rejects
- * UPDATE/DELETE (F-PS-007 append-only, `supabase/migrations/20260806073121_create_scene_versions.sql`).
- * That trigger fires for cascade-issued deletes too, not just direct ones —
- * so once a project has *any* version, deleting the project fails, the
- * whole DELETE statement rolls back, and the project (and its rows) are
- * left in place. This is a real schema/spec tension worth flagging (see
- * the implementation report), not a workaround to hide: F-PS-010 lists
- * project deletion as in-scope, but as migrated today it is only possible
- * for a project with zero versions — which is every project except the
- * ones this test suite's own fixtures exercise.
+ * Deletes projects by id for test cleanup, going through the raw client
+ * (not `ProjectStore.deleteProject`) since it needs to reap fixtures
+ * regardless of which session owns them.
  *
- * Deletes one id at a time (not a single batched `IN (...)`) so an
- * undeletable versioned project doesn't roll back the deletion of
- * unrelated, version-free ones in the same batch — and re-throws any
- * error that *isn't* this specific, expected rejection.
+ * Historical note: `scene_versions` has a trigger that unconditionally
+ * rejected UPDATE/DELETE (F-PS-007 append-only,
+ * `supabase/migrations/20260806073121_create_scene_versions.sql`), and that
+ * trigger used to fire for cascade-issued deletes too — so a project with
+ * *any* version was undeletable. `supabase/migrations/20260806095858_*.sql`
+ * fixed the trigger to distinguish "the parent project is already gone
+ * (cascade)" from "a caller is trying to rewrite history directly", so
+ * project deletion with versions now works end to end — see
+ * `projects.test.ts`'s `deleteProject` suite, which proves the cascade
+ * (including a project that also has a live share) rather than trusting
+ * this comment.
+ *
+ * The `/append-only/i` tolerance below is now dead in the ordinary case
+ * (it would only fire if that migration's fix ever regressed) but is kept
+ * as a defensive guard rather than removed, so a regression shows up as a
+ * loud assertion failure in `deleteProject` tests instead of a silent,
+ * confusing test-cleanup failure here.
+ *
+ * Deletes one id at a time (not a single batched `IN (...)`) so a single
+ * unexpected failure doesn't roll back cleanup of unrelated fixtures in the
+ * same batch.
  */
 export async function deleteProjects(projectIds: string[]): Promise<void> {
   for (const id of projectIds) {
