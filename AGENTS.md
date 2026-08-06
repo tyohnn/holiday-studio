@@ -11,6 +11,8 @@
 
 코드와 프로토타입은 이 저장소에, 사고의 흐름·결정 로그는 위 Notion에 둔다. 중요한 결론이 나오면 여기(`AGENTS.md`)에도 반영한다.
 
+첫 번째 MVP 가설 문서: [`docs/mvp-prd-previz-studio.md`](./docs/mvp-prd-previz-studio.md) (Previz Studio — 에이전트 주도 previz + 숏드라마 공유/리믹스). 이는 탐색 중인 쐐기이며 최종 제품 확정이 아니다.
+
 ## 문제의식
 
 고퀄리티 스토리 콘텐츠(게임, 영화, 애니메이션, 시네마틱 등)를 만들려면 역할과 툴이 심하게 쪼개진다.
