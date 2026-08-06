@@ -3,10 +3,10 @@
  * elbow → 0. 0→피크 40%, 유지 40%, 복귀 20%. look_at도 암묵 적용."
  */
 
+import { rootPositionAndYawAt, resolveRefPosition } from "@previz/scene-graph"
 import { ACTOR_LOOK_HEIGHT_RATIO, REST_ELBOW_BEND_RAD, type LimbPose } from "../rig"
 import { applyEasing, clamp, degToRad, normalizeAngle } from "../internal/math"
 import { subtract } from "../internal/vec3"
-import { rootPositionAndYawAt, resolveRefPosition } from "../root-timeline"
 import { headJointsTowards } from "./gaze"
 import type { ActionFn, ActionResult } from "./types"
 import type { Vec3 } from "@previz/scene-graph"

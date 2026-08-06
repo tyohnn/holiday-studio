@@ -474,6 +474,43 @@ function applyCameraNudge(
 function normalize(graph: SceneGraph, tracking: Tracking): SceneGraph {
   let shots = graph.shots.map((shot, index) => ({ ...shot, index }))
 
+  // Absolute timing pass FIRST. Beats are stored in absolute time (§2), but
+  // a shot's own startSec is recomputed here from array order + durations —
+  // e.g. removing/adding/reordering a shot shifts every later shot's
+  // startSec. Without also shifting that shot's beats by the same delta,
+  // they'd be left pointing at their *old* absolute time and fall outside
+  // their shot's new span (I-7). A shot whose own duration merely changed
+  // (not its position) gets delta 0 here — if its existing beats no longer
+  // fit the new (shorter) duration, that's a real conflict the op's caller
+  // needs to resolve, not something normalize() should paper over, so it's
+  // left to surface as an I-7 validation failure instead.
+  //
+  // This must run *before* camera re-resolution below: `resolveCamera`
+  // reads an actor-subject's position via `rootPositionAndYawAt`, which
+  // chains through that actor's `walk` beats by their *absolute* `startSec`
+  // (01-scene-graph.md §2's ordering constraint). Resolving cameras against
+  // stale beat times would compute poses for the wrong instant.
+  let cursor = 0
+  shots = shots.map((shot) => {
+    const startSec = cursor
+    cursor += shot.durationSec
+    const delta = startSec - shot.startSec
+    const beats =
+      delta !== 0
+        ? shot.beats.map((beat) => ({
+            ...beat,
+            startSec: beat.startSec + delta,
+          }))
+        : shot.beats
+    return { ...shot, startSec, beats }
+  })
+
+  const graphWithTiming: SceneGraph = {
+    ...graph,
+    meta: { ...graph.meta, totalDurationSec: cursor },
+    shots,
+  }
+
   shots = shots.map((shot) => {
     const subjectIsChangedActor =
       shot.camera.subject.kind === "actor" &&
@@ -487,7 +524,8 @@ function normalize(graph: SceneGraph, tracking: Tracking): SceneGraph {
           move: shot.camera.move,
           subject: shot.camera.subject,
         },
-        { ...graph, shots }
+        graphWithTiming,
+        { startSec: shot.startSec, durationSec: shot.durationSec }
       )
       camera = { ...shot.camera, start: resolved.start, end: resolved.end }
     }
@@ -506,36 +544,7 @@ function normalize(graph: SceneGraph, tracking: Tracking): SceneGraph {
     return { ...shot, camera }
   })
 
-  // Beats are stored in absolute time (§2), but a shot's own startSec is
-  // recomputed here from array order + durations — e.g. removing/adding/
-  // reordering a shot shifts every later shot's startSec. Without also
-  // shifting that shot's beats by the same delta, they'd be left pointing
-  // at their *old* absolute time and fall outside their shot's new span
-  // (I-7). A shot whose own duration merely changed (not its position)
-  // gets delta 0 here — if its existing beats no longer fit the new
-  // (shorter) duration, that's a real conflict the op's caller needs to
-  // resolve, not something normalize() should paper over, so it's left to
-  // surface as an I-7 validation failure instead.
-  let cursor = 0
-  shots = shots.map((shot) => {
-    const startSec = cursor
-    cursor += shot.durationSec
-    const delta = startSec - shot.startSec
-    const beats =
-      delta !== 0
-        ? shot.beats.map((beat) => ({
-            ...beat,
-            startSec: beat.startSec + delta,
-          }))
-        : shot.beats
-    return { ...shot, startSec, beats }
-  })
-
-  return {
-    ...graph,
-    meta: { ...graph.meta, totalDurationSec: cursor },
-    shots,
-  }
+  return { ...graphWithTiming, shots }
 }
 
 // ---------------------------------------------------------------------------

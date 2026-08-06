@@ -247,7 +247,8 @@ describe("materialize", () => {
     if (!shot) return
     const expected = resolveCamera(
       { framing: shot.camera.framing, move: shot.camera.move, subject: shot.camera.subject },
-      result.graph
+      result.graph,
+      { startSec: shot.startSec, durationSec: shot.durationSec }
     )
     expect(shot.camera.start).toEqual(expected.start)
     expect(shot.camera.end).toEqual(expected.end)

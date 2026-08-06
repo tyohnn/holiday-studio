@@ -10,6 +10,10 @@
  *   - a `look_at` target point sits at exactly `[-20, 0, 20]` (I-12, opposite corner)
  *   - actor_a.heightM = 2.1 (§2 upper bound, not one of the 12)
  *   - shot_3's camera.start/end.fovDeg = 75 (§2 upper bound, not one of the 12)
+ *
+ * Built in two passes (see `alley-encounter`'s header): beats get their
+ * final absolute `startSec` first, then `resolveCamera` runs against the
+ * complete graph, per §2's ordering constraint.
  */
 
 import { resolveCamera } from "../src/camera"
@@ -17,6 +21,7 @@ import {
   COLOR_TAGS,
   SCENE_GRAPH_VERSION,
   type Actor,
+  type CameraPose,
   type Prop,
   type SceneGraph,
   type Shot,
@@ -90,7 +95,7 @@ const props: Prop[] = [
   },
 ]
 
-const graphForCameraResolution: SceneGraph = {
+const graphSkeleton: SceneGraph = {
   schemaVersion: SCENE_GRAPH_VERSION,
   id: "fixture-max-bounds",
   meta: {
@@ -114,28 +119,9 @@ const graphForCameraResolution: SceneGraph = {
   shots: [],
 }
 
-const shot1Camera = resolveCamera(
-  {
-    framing: "wide",
-    move: "dolly_in",
-    subject: { kind: "actor", ref: "actor_a" },
-  },
-  graphForCameraResolution
-)
-const shot2Camera = resolveCamera(
-  {
-    framing: "medium",
-    move: "orbit",
-    subject: { kind: "actor", ref: "actor_b" },
-  },
-  graphForCameraResolution
-)
-const shot3Camera = resolveCamera(
-  { framing: "high", move: "pan", subject: { kind: "prop", ref: "prop_5" } },
-  graphForCameraResolution
-)
+const PLACEHOLDER_CAMERA_POSE: CameraPose = { position: [0, 0, 0], lookAt: [0, 0, 0], fovDeg: 45 }
 
-const shots: Shot[] = [
+const shotsWithBeats: Shot[] = [
   {
     id: "shot_1",
     index: 0,
@@ -146,8 +132,7 @@ const shots: Shot[] = [
       subject: { kind: "actor", ref: "actor_a" },
       move: "dolly_in",
       easing: "ease_in_out",
-      start: shot1Camera.start,
-      end: shot1Camera.end,
+      start: PLACEHOLDER_CAMERA_POSE,
     },
     beats: [
       {
@@ -178,8 +163,7 @@ const shots: Shot[] = [
       subject: { kind: "actor", ref: "actor_b" },
       move: "orbit",
       easing: "linear",
-      start: shot2Camera.start,
-      end: shot2Camera.end,
+      start: PLACEHOLDER_CAMERA_POSE,
     },
     beats: [
       {
@@ -221,11 +205,7 @@ const shots: Shot[] = [
       subject: { kind: "prop", ref: "prop_5" },
       move: "pan",
       easing: "ease_in_out",
-      // fovDeg overridden to the §2 upper bound (75) — resolveCamera's
-      // "high" framing normally uses 50; this fixture wants a boundary
-      // sample too. Position/lookAt are still resolveCamera's real output.
-      start: { ...shot3Camera.start, fovDeg: 75 },
-      end: shot3Camera.end ? { ...shot3Camera.end, fovDeg: 75 } : undefined,
+      start: PLACEHOLDER_CAMERA_POSE,
     },
     beats: [
       {
@@ -252,7 +232,31 @@ const shots: Shot[] = [
   },
 ]
 
+const graphWithBeats: SceneGraph = { ...graphSkeleton, shots: shotsWithBeats }
+
+const shots: Shot[] = graphWithBeats.shots.map((shot) => {
+  const numerics = resolveCamera(
+    { framing: shot.camera.framing, move: shot.camera.move, subject: shot.camera.subject },
+    graphWithBeats,
+    { startSec: shot.startSec, durationSec: shot.durationSec }
+  )
+  if (shot.id === "shot_3") {
+    // fovDeg overridden to the §2 upper bound (75) — resolveCamera's "high"
+    // framing normally uses 50; this fixture wants a boundary sample too.
+    // Position/lookAt are still resolveCamera's real output.
+    return {
+      ...shot,
+      camera: {
+        ...shot.camera,
+        start: { ...numerics.start, fovDeg: 75 },
+        end: numerics.end ? { ...numerics.end, fovDeg: 75 } : undefined,
+      },
+    }
+  }
+  return { ...shot, camera: { ...shot.camera, start: numerics.start, end: numerics.end } }
+})
+
 export const maxBounds: SceneGraph = {
-  ...graphForCameraResolution,
+  ...graphSkeleton,
   shots,
 }

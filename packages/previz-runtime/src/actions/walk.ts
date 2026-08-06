@@ -4,16 +4,17 @@
  * 정렬. 도착 후 잔여 시간은 idle."
  *
  * "start" is the actor's root at the *beginning of this beat*, which
- * `root-timeline.ts` resolves by chaining through earlier `walk` beats —
- * not `actor.start`, which is only correct for an actor's first beat.
+ * `@previz/scene-graph`'s `root-timeline.ts` resolves by chaining through
+ * earlier `walk` beats — not `actor.start`, which is only correct for an
+ * actor's first beat.
  *
  * "보폭 주기 = speedMps / 0.75m" is dimensionally a *frequency*
  * (m/s ÷ m = 1/s), not a period, despite "주기" (period) in the prose;
  * taken literally as written: strideFrequencyHz = speedMps / 0.75.
  */
 
+import { rootPositionAndYawAt, DEFAULT_WALK_SPEED_MPS } from "@previz/scene-graph"
 import { STANDING_HIP_HEIGHT_RATIO } from "../rig"
-import { rootPositionAndYawAt, DEFAULT_WALK_SPEED_MPS } from "../root-timeline"
 import { distance } from "../internal/vec3"
 import { idleJoints } from "./idle"
 import type { ActionFn, ActionResult } from "./types"

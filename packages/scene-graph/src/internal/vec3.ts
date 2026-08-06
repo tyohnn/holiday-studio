@@ -23,9 +23,17 @@ export function length(v: Vec3): number {
   return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
 }
 
+export function distance(a: Vec3, b: Vec3): number {
+  return length(subtract(b, a))
+}
+
 export function normalize(v: Vec3): Vec3 {
   const len = length(v)
   return len > 0 ? scale(v, 1 / len) : [0, 0, 0]
+}
+
+export function lerpVec3(a: Vec3, b: Vec3, t: number): Vec3 {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 }
 
 /** Rotates `v` by `deg` around the Y axis (yaw). X/Z only; Y passes through unchanged. */

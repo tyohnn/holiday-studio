@@ -7,9 +7,9 @@
  * targets fall back to the plain `0.26h` height.
  */
 
+import { rootPositionAndYawAt } from "@previz/scene-graph"
 import { applyEasing, clamp01, degToRad } from "../internal/math"
 import { STANDING_HIP_HEIGHT_RATIO, SIT_HIP_HEIGHT_RATIO } from "../rig"
-import { rootPositionAndYawAt } from "../root-timeline"
 import type { ActionFn, ActionResult } from "./types"
 
 const ENTRY_FRACTION = 0.3

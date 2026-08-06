@@ -14,9 +14,9 @@
  * implementation's choice, not §3's.
  */
 
+import { rootPositionAndYawAt } from "@previz/scene-graph"
 import type { JointPose } from "../rig"
 import { STANDING_HIP_HEIGHT_RATIO } from "../rig"
-import { rootPositionAndYawAt } from "../root-timeline"
 import type { ActionFn, ActionResult } from "./types"
 
 const BREATH_FREQUENCY_HZ = 0.25

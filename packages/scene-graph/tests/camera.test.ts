@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { alleyEncounter } from "../fixtures/index"
-import { resolveCamera, type CameraIntent } from "../src/camera"
+import { resolveCamera, type CameraIntent, type ShotTiming } from "../src/camera"
 
 describe("resolveCamera", () => {
+  // Arbitrary, valid timing shared by the tests below that don't care about
+  // *which* shot they're resolving for — alley-encounter's own shots are
+  // used verbatim where the timing matters (e.g. subject motion).
+  const timing: ShotTiming = { startSec: 0, durationSec: 3 }
+
   const intents: CameraIntent[] = [
     {
       framing: "wide",
@@ -48,8 +53,8 @@ describe("resolveCamera", () => {
 
   for (const intent of intents) {
     it(`01-scene-graph §3 · resolveCamera is deterministic for ${intent.framing}/${intent.move}/${intent.subject.kind}`, () => {
-      const a = resolveCamera(intent, alleyEncounter)
-      const b = resolveCamera(intent, alleyEncounter)
+      const a = resolveCamera(intent, alleyEncounter, timing)
+      const b = resolveCamera(intent, alleyEncounter, timing)
       expect(a).toEqual(b)
     })
   }
@@ -61,7 +66,8 @@ describe("resolveCamera", () => {
         move: "static",
         subject: { kind: "actor", ref: "actor_a" },
       },
-      alleyEncounter
+      alleyEncounter,
+      timing
     )
     expect(result.end).toBeUndefined()
   })
@@ -76,7 +82,8 @@ describe("resolveCamera", () => {
     ] as const) {
       const result = resolveCamera(
         { framing: "medium", move, subject: { kind: "actor", ref: "actor_a" } },
-        alleyEncounter
+        alleyEncounter,
+        timing
       )
       expect(result.end).toBeDefined()
     }
@@ -94,7 +101,8 @@ describe("resolveCamera", () => {
     for (const framing of framings) {
       const result = resolveCamera(
         { framing, move: "static", subject: { kind: "actor", ref: "actor_a" } },
-        alleyEncounter
+        alleyEncounter,
+        timing
       )
       expect(result.start.fovDeg).toBeGreaterThanOrEqual(20)
       expect(result.start.fovDeg).toBeLessThanOrEqual(75)
@@ -109,7 +117,8 @@ describe("resolveCamera", () => {
         move: "dolly_in",
         subject: { kind: "actor", ref: "actor_a" },
       },
-      alleyEncounter
+      alleyEncounter,
+      timing
     )
     expect(alleyEncounter).toEqual(snapshot)
   })

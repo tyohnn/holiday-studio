@@ -32,8 +32,12 @@ export type { ActionFn, ActionResult } from "./actions/index"
 export { evaluateCamera, createHandheldNoise } from "./camera"
 export type { CameraFrame } from "./camera"
 
-export { rootPositionAndYawAt, resolveRefPosition, DEFAULT_WALK_SPEED_MPS } from "./root-timeline"
-export type { RootPose } from "./root-timeline"
+// Moved to `@previz/scene-graph` (01-scene-graph.md §2: an actor's position
+// over time is a pure derivation from beats, not a rendering concern —
+// `resolveCamera` needs the exact same derivation these actions do).
+// Re-exported here so existing `@previz/previz-runtime` imports keep working.
+export { rootPositionAndYawAt, resolveRefPosition, DEFAULT_WALK_SPEED_MPS } from "@previz/scene-graph"
+export type { RootPose } from "@previz/scene-graph"
 
 export { evaluateActorFrame, CROSSFADE_SEC } from "./timeline"
 export type { Action } from "./timeline"

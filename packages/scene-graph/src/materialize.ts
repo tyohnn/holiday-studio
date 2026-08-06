@@ -72,6 +72,7 @@ import {
   type Beat,
   type BeatParams,
   type Camera,
+  type CameraPose,
   type ColorKey,
   type Environment,
   type Hex,
@@ -516,9 +517,22 @@ export function materialize(draft: SceneDraft, params: MaterializeParams): Mater
     draft.props
   )
 
-  // --- Step 3: shots (camera + beat packing), relative timing ------------
-  const relativeShots: Omit<Shot, "id" | "index" | "startSec">[] = []
-  // Graph-so-far, sufficient for resolveCamera (only reads actors/props).
+  // --- Step 3: shots (beat packing only — camera intent, not numerics) ---
+  // §2's ordering constraint: `resolveCamera` must run *after* every beat
+  // has its final absolute `startSec`, because an actor-subject pose reads
+  // the actor's position via `rootPositionAndYawAt`, which chains through
+  // every one of that actor's `walk` beats *by absolute time*. Packed beats
+  // are still shot-relative at this point (`packBeats` slices `[0,
+  // durationSec)`), so camera numerics can't be resolved yet — only the
+  // intent (`framing`/`move`/resolved `subject`) is captured here.
+  const relativeShots: {
+    durationSec: number
+    cameraIntent: { framing: Camera["framing"]; move: Camera["move"]; subject: Ref; easing: Camera["easing"] }
+    beats: Omit<Beat, "id">[]
+  }[] = []
+  // Graph-so-far, sufficient for actor/prop-only resolution (props, static
+  // subjects) — not yet for actor-subject camera resolution, which needs
+  // the final shots below.
   const graphForCamera: SceneGraph = {
     schemaVersion: SCENE_GRAPH_VERSION,
     id: params.id,
@@ -570,24 +584,14 @@ export function materialize(draft: SceneDraft, params: MaterializeParams): Mater
     }
 
     const packedBeats = packBeats(resolvedBeats, draftShot.durationSec)
-    const cameraNumerics = resolveCamera(
-      {
-        framing: draftShot.camera.framing,
-        move: draftShot.camera.move,
-        subject: subjectResolved.ref,
-      },
-      graphForCamera
-    )
 
     relativeShots.push({
       durationSec: draftShot.durationSec,
-      camera: {
+      cameraIntent: {
         framing: draftShot.camera.framing,
         move: draftShot.camera.move,
         subject: subjectResolved.ref,
         easing: easingFor(draftShot.camera),
-        start: cameraNumerics.start,
-        end: cameraNumerics.end,
       },
       // Beat ids assigned in a later pass, once every shot has a fixed
       // index — see the assembly loop below.
@@ -596,9 +600,13 @@ export function materialize(draft: SceneDraft, params: MaterializeParams): Mater
   }
 
   // --- Step 4: absolute shot startSec + beat ids + totalDurationSec ------
+  // Placeholder pose — overwritten for every shot in the camera-resolution
+  // pass right below. Never reaches `validate()` unresolved.
+  const PLACEHOLDER_CAMERA_POSE: CameraPose = { position: [0, 0, 0], lookAt: [0, 0, 0], fovDeg: 45 }
+
   let cursor = 0
   let beatCounter = 0
-  const shots: Shot[] = relativeShots.map((shot, shotIndex) => {
+  const shotsWithAbsoluteTiming: Shot[] = relativeShots.map((shot, shotIndex) => {
     const startSec = cursor
     cursor += shot.durationSec
     const beats: Beat[] = shot.beats.map((beat) => {
@@ -610,16 +618,38 @@ export function materialize(draft: SceneDraft, params: MaterializeParams): Mater
       index: shotIndex,
       startSec,
       durationSec: shot.durationSec,
-      camera: shot.camera,
+      camera: {
+        framing: shot.cameraIntent.framing,
+        move: shot.cameraIntent.move,
+        subject: shot.cameraIntent.subject,
+        easing: shot.cameraIntent.easing,
+        start: PLACEHOLDER_CAMERA_POSE,
+      },
       beats,
     }
   })
 
-  const candidate: SceneGraph = {
+  const graphWithAbsoluteTiming: SceneGraph = {
     ...graphForCamera,
     meta: { ...graphForCamera.meta, totalDurationSec: cursor },
-    shots,
+    shots: shotsWithAbsoluteTiming,
   }
+
+  // --- Step 3b (deferred): camera resolution, now that every beat has its
+  // final absolute time (§2's ordering constraint — see comment above). ---
+  const shots: Shot[] = graphWithAbsoluteTiming.shots.map((shot) => {
+    const numerics = resolveCamera(
+      { framing: shot.camera.framing, move: shot.camera.move, subject: shot.camera.subject },
+      graphWithAbsoluteTiming,
+      { startSec: shot.startSec, durationSec: shot.durationSec }
+    )
+    return {
+      ...shot,
+      camera: { ...shot.camera, start: numerics.start, end: numerics.end },
+    }
+  })
+
+  const candidate: SceneGraph = { ...graphWithAbsoluteTiming, shots }
 
   // --- Steps 5-6: reuse the existing graph-level clamp() + validate() ----
   const clamped = clamp(candidate)

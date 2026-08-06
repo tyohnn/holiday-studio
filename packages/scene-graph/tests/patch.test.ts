@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { alleyEncounter } from "../fixtures/index"
+import { resolveCamera } from "../src/camera"
 import { applyPatch, type PatchOp } from "../src/patch"
 import type { SceneGraph } from "../src/schema"
 
@@ -159,9 +160,38 @@ describe("applyPatch — behavior", () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
 
+    // shot_1 (dolly_in) reads actor_a's position at the shot's *start*
+    // (t=0) — before actor_a's first walk beat has moved them at all — so
+    // it directly reflects the new `actor.start.position` and must differ.
     expect(result.graph.shots[0]?.camera).not.toEqual(input.shots[0]?.camera)
-    expect(result.graph.shots[2]?.camera).not.toEqual(input.shots[2]?.camera)
+
+    // shot_2 (subject actor_b) is genuinely unrelated: byte-identical.
     expect(result.graph.shots[1]?.camera).toEqual(input.shots[1]?.camera)
+
+    // shot_3 (subject actor_a) *is* re-derived by normalize() — it's still
+    // in `changedActorIds`' blast radius — but both its pose times (t=6
+    // start, t=9 end) fall after actor_a's walk beats have already
+    // completed (last one ends at t=5, 01-scene-graph.md §2's
+    // `rootPositionAndYawAt`), so the resolved position is the walk's
+    // fixed `to` destination regardless of `actor.start.position`. Its
+    // camera numerics are therefore *correctly* unchanged — not because
+    // normalize() skipped it (this is the exact bug the §2 fix closes:
+    // shot_3 must track where actor_a actually ended up, not where they
+    // started), but because that's where actor_a provably still is. Prove
+    // re-derivation actually ran (rather than merely surviving untouched)
+    // by checking it matches an independent `resolveCamera` call against
+    // the patched graph.
+    const shot3 = result.graph.shots[2]
+    expect(shot3).toBeDefined()
+    if (!shot3) return
+    const independentlyResolved = resolveCamera(
+      { framing: shot3.camera.framing, move: shot3.camera.move, subject: shot3.camera.subject },
+      result.graph,
+      { startSec: shot3.startSec, durationSec: shot3.durationSec }
+    )
+    expect(shot3.camera.start).toEqual(independentlyResolved.start)
+    expect(shot3.camera.end).toEqual(independentlyResolved.end)
+    expect(shot3.camera).toEqual(input.shots[2]?.camera)
   })
 
   it("01-scene-graph §4 · reorder_shots requires an exact permutation of existing shot ids", () => {

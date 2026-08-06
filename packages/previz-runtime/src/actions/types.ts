@@ -5,14 +5,14 @@
  *
  * `root` here is not a *delta* to add to some previous frame (there is no
  * previous frame — `evaluate` is stateless) — it's the actor's fully
- * resolved root pose for this instant, as found by `root-timeline.ts`.
+ * resolved root pose for this instant, as found by
+ * `@previz/scene-graph`'s `root-timeline.ts` (`rootPositionAndYawAt`).
  * Every action returns it (even the ones that never move the root) so the
  * caller never has to guess what the root should default to.
  */
 
-import type { Actor, Beat, SceneGraph } from "@previz/scene-graph"
+import type { Actor, Beat, RootPose, SceneGraph } from "@previz/scene-graph"
 import type { JointPose } from "../rig"
-import type { RootPose } from "../root-timeline"
 
 export type ActionResult = {
   joints: Partial<JointPose>

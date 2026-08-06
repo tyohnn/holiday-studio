@@ -5,8 +5,8 @@
  * "hold" phase like `point` has.
  */
 
+import { rootPositionAndYawAt, resolveRefPosition } from "@previz/scene-graph"
 import { applyEasing } from "../internal/math"
-import { rootPositionAndYawAt, resolveRefPosition } from "../root-timeline"
 import { headJointsTowards } from "./gaze"
 import type { ActionFn, ActionResult } from "./types"
 

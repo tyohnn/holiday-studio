@@ -61,7 +61,15 @@ export { clamp } from "./clamp"
 export type { ClampRule, ClampReport, ClampResult } from "./clamp"
 
 export { resolveCamera } from "./camera"
-export type { CameraIntent } from "./camera"
+export type { CameraIntent, ShotTiming } from "./camera"
+
+export {
+  rootPositionAndYawAt,
+  resolveRefPosition,
+  DEFAULT_WALK_SPEED_MPS,
+  ACTOR_LOOK_HEIGHT_RATIO,
+} from "./root-timeline"
+export type { RootPose } from "./root-timeline"
 
 export { applyPatch } from "./patch"
 export type {

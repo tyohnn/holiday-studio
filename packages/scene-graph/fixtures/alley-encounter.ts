@@ -6,6 +6,13 @@
  * Camera numerics are computed via `resolveCamera` rather than hand-typed,
  * so this fixture also doubles as a smoke test that camera resolution and
  * the schema agree with each other.
+ *
+ * Built in two passes, matching `materialize()`'s pipeline (§2's ordering
+ * constraint): first every shot's beats are assembled with their final
+ * *absolute* `startSec` (actor_a walks across shots 1-2, arriving before
+ * shot 3), then `resolveCamera` is called per shot against the *complete*
+ * graph — only then can it read a moving actor's position at the correct
+ * pose time instead of their stale scene-start pose.
  */
 
 import { resolveCamera } from "../src/camera"
@@ -13,6 +20,7 @@ import {
   COLOR_TAGS,
   SCENE_GRAPH_VERSION,
   type Actor,
+  type CameraPose,
   type Prop,
   type SceneGraph,
   type Shot,
@@ -58,9 +66,7 @@ const props: Prop[] = [
   },
 ]
 
-// Minimal graph shape sufficient for `resolveCamera`, which only reads
-// `actors`/`props`. `shots` is filled in below once camera poses exist.
-const graphForCameraResolution: SceneGraph = {
+const graphSkeleton: SceneGraph = {
   schemaVersion: SCENE_GRAPH_VERSION,
   id: "fixture-alley-encounter",
   meta: {
@@ -85,32 +91,11 @@ const graphForCameraResolution: SceneGraph = {
   shots: [],
 }
 
-const shot1Camera = resolveCamera(
-  {
-    framing: "wide",
-    move: "dolly_in",
-    subject: { kind: "actor", ref: "actor_a" },
-  },
-  graphForCameraResolution
-)
-const shot2Camera = resolveCamera(
-  {
-    framing: "medium",
-    move: "static",
-    subject: { kind: "actor", ref: "actor_b" },
-  },
-  graphForCameraResolution
-)
-const shot3Camera = resolveCamera(
-  {
-    framing: "close",
-    move: "handheld",
-    subject: { kind: "actor", ref: "actor_a" },
-  },
-  graphForCameraResolution
-)
+// Pass 1: beats with final absolute startSec, camera pose left as a
+// placeholder (overwritten in pass 2, below).
+const PLACEHOLDER_CAMERA_POSE: CameraPose = { position: [0, 0, 0], lookAt: [0, 0, 0], fovDeg: 45 }
 
-const shots: Shot[] = [
+const shotsWithBeats: Shot[] = [
   {
     id: "shot_1",
     index: 0,
@@ -121,8 +106,7 @@ const shots: Shot[] = [
       subject: { kind: "actor", ref: "actor_a" },
       move: "dolly_in",
       easing: "ease_in_out",
-      start: shot1Camera.start,
-      end: shot1Camera.end,
+      start: PLACEHOLDER_CAMERA_POSE,
     },
     beats: [
       {
@@ -153,8 +137,7 @@ const shots: Shot[] = [
       subject: { kind: "actor", ref: "actor_b" },
       move: "static",
       easing: "linear",
-      start: shot2Camera.start,
-      end: shot2Camera.end,
+      start: PLACEHOLDER_CAMERA_POSE,
     },
     beats: [
       {
@@ -188,8 +171,7 @@ const shots: Shot[] = [
       subject: { kind: "actor", ref: "actor_a" },
       move: "handheld",
       easing: "ease_in_out",
-      start: shot3Camera.start,
-      end: shot3Camera.end,
+      start: PLACEHOLDER_CAMERA_POSE,
     },
     beats: [
       {
@@ -223,7 +205,21 @@ const shots: Shot[] = [
   },
 ]
 
+const graphWithBeats: SceneGraph = { ...graphSkeleton, shots: shotsWithBeats }
+
+// Pass 2: resolve each shot's camera numerics against the *complete* graph
+// (every beat's absolute time is already final), so an actor subject's
+// position is read at the correct instant per shot/move (§2's table).
+const shots: Shot[] = graphWithBeats.shots.map((shot) => {
+  const numerics = resolveCamera(
+    { framing: shot.camera.framing, move: shot.camera.move, subject: shot.camera.subject },
+    graphWithBeats,
+    { startSec: shot.startSec, durationSec: shot.durationSec }
+  )
+  return { ...shot, camera: { ...shot.camera, start: numerics.start, end: numerics.end } }
+})
+
 export const alleyEncounter: SceneGraph = {
-  ...graphForCameraResolution,
+  ...graphSkeleton,
   shots,
 }

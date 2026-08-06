@@ -1,6 +1,14 @@
 /**
  * Fixture: `single-actor-monologue` — the minimal valid case (§7). 1 actor,
  * 1 shot, static camera, no props, duration at the 5s lower bound (I-2).
+ *
+ * No `walk` beats here, so the two-pass construction `alley-encounter` uses
+ * to satisfy §2's camera-resolution ordering constraint collapses to a
+ * single resolveCamera call — the actor never moves, so its position at
+ * the shot's midpoint (the `static`-move sample time) is just
+ * `actor.start.position` either way. Still passes the full graph +
+ * `ShotTiming` to `resolveCamera`, matching the current `resolveCamera`
+ * signature.
  */
 
 import { resolveCamera } from "../src/camera"
@@ -8,6 +16,7 @@ import {
   COLOR_TAGS,
   SCENE_GRAPH_VERSION,
   type Actor,
+  type CameraPose,
   type SceneGraph,
   type Shot,
 } from "../src/schema"
@@ -23,7 +32,7 @@ const actors: Actor[] = [
   },
 ]
 
-const graphForCameraResolution: SceneGraph = {
+const graphSkeleton: SceneGraph = {
   schemaVersion: SCENE_GRAPH_VERSION,
   id: "fixture-single-actor-monologue",
   meta: {
@@ -47,16 +56,9 @@ const graphForCameraResolution: SceneGraph = {
   shots: [],
 }
 
-const shot1Camera = resolveCamera(
-  {
-    framing: "medium",
-    move: "static",
-    subject: { kind: "actor", ref: "actor_a" },
-  },
-  graphForCameraResolution
-)
+const PLACEHOLDER_CAMERA_POSE: CameraPose = { position: [0, 0, 0], lookAt: [0, 0, 0], fovDeg: 45 }
 
-const shots: Shot[] = [
+const shotsWithBeats: Shot[] = [
   {
     id: "shot_1",
     index: 0,
@@ -67,7 +69,7 @@ const shots: Shot[] = [
       subject: { kind: "actor", ref: "actor_a" },
       move: "static",
       easing: "linear",
-      start: shot1Camera.start,
+      start: PLACEHOLDER_CAMERA_POSE,
     },
     beats: [
       {
@@ -82,7 +84,18 @@ const shots: Shot[] = [
   },
 ]
 
+const graphWithBeats: SceneGraph = { ...graphSkeleton, shots: shotsWithBeats }
+
+const shots: Shot[] = graphWithBeats.shots.map((shot) => {
+  const numerics = resolveCamera(
+    { framing: shot.camera.framing, move: shot.camera.move, subject: shot.camera.subject },
+    graphWithBeats,
+    { startSec: shot.startSec, durationSec: shot.durationSec }
+  )
+  return { ...shot, camera: { ...shot.camera, start: numerics.start, end: numerics.end } }
+})
+
 export const singleActorMonologue: SceneGraph = {
-  ...graphForCameraResolution,
+  ...graphSkeleton,
   shots,
 }
