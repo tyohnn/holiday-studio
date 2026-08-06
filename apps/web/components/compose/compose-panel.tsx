@@ -50,7 +50,16 @@ export function ComposePanel() {
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
-            if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            // G-9a: without the `isPending` guard, a keyboard user holding
+            // ⌘/Ctrl and pressing Enter twice in quick succession (or just
+            // out of habit, waiting for something to visibly happen) could
+            // call `requestSubmit()` a second time before React re-renders
+            // the submit button as `disabled` — starting a second
+            // `createProjectFromPrompt` run even though the button itself
+            // was never clickable twice. The button's own `disabled`
+            // attribute already prevents a second *pointer* submit; this
+            // mirrors that same guard for the keyboard shortcut.
+            if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !isPending) {
               event.currentTarget.form?.requestSubmit()
             }
           }}

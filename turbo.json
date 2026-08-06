@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalEnv": ["NODE_ENV"],
+  "globalEnv": ["NODE_ENV", "CI"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -37,6 +37,15 @@
     "test:model": {
       "cache": false,
       "env": ["ANTHROPIC_API_KEY", "PREVIZ_AGENT_MODEL_ID"]
+    },
+    "e2e": {
+      "cache": false,
+      "env": [
+        "PLAYWRIGHT_BASE_URL",
+        "PLAYWRIGHT_PORT",
+        "PREVIZ_E2E_SHARE_URL",
+        "PREVIZ_E2E_MP4_FIXTURE"
+      ]
     },
     "dev": {
       "cache": false,
