@@ -112,6 +112,19 @@ ProjectStore
 
 ---
 
+## D-09. 패키지 네임스페이스 두 개를 의도적으로 유지한다
+
+`holiday-studio`는 여러 쐐기를 시도하는 실험실이고 Previz Studio는 그중 하나다. 따라서 스코프를 나눈다.
+
+| 스코프 | 뜻 | 현재 |
+| --- | --- | --- |
+| `@workspace/*` | 저장소 공통 인프라. 어떤 쐐기든 쓴다. | `ui`, `eslint-config`, `typescript-config` |
+| `@previz/*` | Previz Studio 제품 코드. 이 쐐기를 버리면 같이 버린다. | `web`, `scene-graph`, `previz-runtime`, `agent`, `storage` |
+
+shadcn 스캐폴드가 만든 `@workspace/*`는 그대로 둔다 (`components.json`·tsconfig alias가 그 이름을 가리키므로 이름만 바꾸는 리팩터는 순수 비용이다). 새 제품 패키지는 전부 `@previz/*`로 만든다.
+
+---
+
 ## 열린 항목 (제품 결정 필요, 엔지니어링 블로커 아님)
 
 - 초대 사용자를 생성 영상 경험자로 제한할지 → 관찰 테스트 모집 기준
