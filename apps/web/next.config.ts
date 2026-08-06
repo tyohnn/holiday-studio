@@ -1,6 +1,30 @@
+import { resolve } from "node:path"
 import type { NextConfig } from "next"
+import { withWorkflow } from "workflow/next"
 
 const nextConfig: NextConfig = {
+  // --- Workflow DevKit in this pnpm monorepo ---
+  //
+  // The DevKit's Next plugin (`withWorkflow`, below) generates an internal
+  // route, `app/.well-known/workflow/v1/step/route.js`, that imports `ajv`
+  // to schema-validate step arguments at runtime. `ajv` reaches us only as
+  // a transitive dependency (`ai` -> … -> `@ai-sdk/workflow`), and pnpm's
+  // linking is strict, so nothing under `apps/web` could resolve it and the
+  // build failed with `Module not found: Can't resolve 'ajv'`.
+  //
+  // The fix is to declare `ajv` as a direct dependency of this app — the
+  // generated route is our route, so its imports are our imports. Turbopack
+  // (Next 16's default bundler) then builds it clean.
+  //
+  // Do NOT "fix" this by falling back to `next build --webpack`. That was
+  // tried and it does make the error go away, but only because webpack
+  // resolves transitive deps loosely; it trades away the default bundler
+  // for a dependency-declaration bug. Turbopack was never the problem here.
+  //
+  // `outputFileTracingRoot` points at the real workspace root so Next's
+  // file tracing (for `next start`) can find packages inside
+  // `node_modules/.pnpm/…`; `apps/web` sits two levels below the lockfile.
+  outputFileTracingRoot: resolve(process.cwd(), "../.."),
   // Disabled deliberately, not by default omission — see the long comment
   // below before ever re-enabling this.
   //
@@ -58,6 +82,15 @@ const nextConfig: NextConfig = {
   // these packages' source through its TS/JSX transform instead of
   // treating them as prebuilt npm packages.
   transpilePackages: ["@workspace/ui", "@previz/scene-graph", "@previz/previz-runtime"],
+  serverExternalPackages: ["ajv"],
 }
 
-export default nextConfig
+// Workflow DevKit's Next.js plugin (`docs/architecture/04-agent.md` §5 /
+// `apps/web`이 해야 하는 배선 #2): without this, `'use workflow'` and
+// `'use step'` in `lib/studio/scene-workflow.ts` are inert directives —
+// the calls just run as plain (non-durable) async functions, and
+// `getWritable()` throws (it only works inside a directive-transformed
+// function that the plugin has actually compiled). `withWorkflow` wraps
+// (not replaces) the config above, so `reactStrictMode: false` and
+// `transpilePackages` still apply.
+export default withWorkflow(nextConfig)

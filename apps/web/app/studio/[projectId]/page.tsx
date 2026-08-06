@@ -1,19 +1,23 @@
 import { StudioShell } from "@/components/studio/studio-shell"
-import { getSceneGraphForProject } from "@/lib/studio/scene-source"
+import { readSessionId } from "@/lib/session"
+import { loadSceneSource } from "@/lib/studio/scene-source"
 
 type StudioPageProps = {
   params: Promise<{ projectId: string }>
+  /** `runId` is set by `app/actions.ts`'s Compose submit action when it kicks off the first generation (see that file). */
+  searchParams: Promise<{ runId?: string }>
 }
 
 // Studio (IA-PS-020, tabs 21~23: Preview Canvas / Agent Chat / Shot
-// Timeline). This milestone is fixture-backed — see
-// `@/lib/studio/scene-source`'s `TODO(F-PS-002/F-PS-007)` for the seam that
-// swaps in the Scene Planning Agent + storage-backed version once those
-// land. Everything below (`StudioShell` and its children) only depends on
-// getting a valid `SceneGraph`, not on where it came from.
-export default async function StudioPage({ params }: StudioPageProps) {
+// Timeline). Loads the project's latest stored version via
+// `loadSceneSource` (F-PS-002/F-PS-007's storage-backed seam); the three
+// fixture demo slugs still resolve without touching storage at all.
+export default async function StudioPage({ params, searchParams }: StudioPageProps) {
   const { projectId } = await params
-  const graph = getSceneGraphForProject(projectId)
+  const { runId } = await searchParams
+  const ownerSessionId = await readSessionId()
 
-  return <StudioShell graph={graph} />
+  const source = await loadSceneSource(projectId, ownerSessionId)
+
+  return <StudioShell projectId={projectId} source={source} initialRunId={runId} />
 }

@@ -26,19 +26,83 @@
  *   live) is the thing worth pushing below the fold. Nothing is hidden
  *   behind a tab, so every control stays reachable by scrolling and by
  *   keyboard — no pane is ever inaccessible on a phone.
+ *
+ * `source` (F-PS-002/F-PS-007): fixtures and stored projects both render
+ * the full 3-pane layout below (`kind: "fixture" | "stored"`); a project
+ * with no version yet (`kind: "pending"`) renders `GeneratingScreen`
+ * instead — there is no graph to hand `PreviewCanvasPanel`/`ShotTimeline`
+ * — and `kind: "not_found"` renders a short not-found state. See
+ * `lib/studio/scene-source.ts`.
  */
 
-import type { SceneGraph } from "@previz/scene-graph"
+import Link from "next/link"
+import { IconMoodEmpty } from "@tabler/icons-react"
+import type { SceneGraph, Version } from "@previz/scene-graph"
+import { buttonVariants } from "@workspace/ui/components/button"
+
 import { ActorLegend } from "@/components/studio/actor-legend"
 import { AgentChatPanel } from "@/components/studio/agent-chat-panel"
+import { GeneratingScreen } from "@/components/studio/generating-screen"
 import { PreviewCanvasPanel } from "@/components/studio/preview-canvas-panel"
 import { ShotTimeline } from "@/components/studio/shot-timeline"
 import { useReducedMotion } from "@/components/studio/use-reduced-motion"
 import { useStudioClock } from "@/components/studio/use-studio-clock"
+import type { SceneSource } from "@/lib/studio/scene-source"
 
-export type StudioShellProps = { graph: SceneGraph }
+export type StudioShellProps = {
+  projectId: string
+  source: SceneSource
+  initialRunId?: string
+}
 
-export function StudioShell({ graph }: StudioShellProps) {
+export function StudioShell({ projectId, source, initialRunId }: StudioShellProps) {
+  if (source.kind === "not_found") {
+    return <ProjectNotFound />
+  }
+
+  if (source.kind === "pending") {
+    return (
+      <GeneratingScreen projectId={projectId} initialRunId={initialRunId ?? null} />
+    )
+  }
+
+  const versions: Version[] = source.kind === "stored" ? source.versions : []
+
+  return (
+    <StudioReady
+      projectId={projectId}
+      graph={source.graph}
+      versions={versions}
+      readOnly={source.kind === "fixture"}
+    />
+  )
+}
+
+function ProjectNotFound() {
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+      <div className="flex size-12 items-center justify-center rounded-2xl bg-muted">
+        <IconMoodEmpty className="size-6 text-muted-foreground" aria-hidden="true" />
+      </div>
+      <p className="text-sm font-medium">이 프로젝트를 찾을 수 없어요</p>
+      <p className="max-w-xs text-xs text-muted-foreground">
+        존재하지 않거나, 다른 세션에서 만든 프로젝트예요.
+      </p>
+      <Link href="/" className={buttonVariants({ size: "sm" })}>
+        새로 만들기
+      </Link>
+    </div>
+  )
+}
+
+type StudioReadyProps = {
+  projectId: string
+  graph: SceneGraph
+  versions: Version[]
+  readOnly: boolean
+}
+
+function StudioReady({ projectId, graph, versions, readOnly }: StudioReadyProps) {
   const reducedMotion = useReducedMotion()
   const clock = useStudioClock(graph.meta.totalDurationSec)
 
@@ -90,7 +154,7 @@ export function StudioShell({ graph }: StudioShellProps) {
         aria-label="Agent Chat"
         className="h-[70svh] shrink-0 overflow-hidden rounded-3xl bg-card ring-1 ring-foreground/5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-auto lg:min-h-0 dark:ring-foreground/10"
       >
-        <AgentChatPanel />
+        <AgentChatPanel projectId={projectId} versions={versions} readOnly={readOnly} />
       </section>
     </div>
   )
