@@ -471,6 +471,84 @@ export function createProjectStore(client: SupabaseClient): ProjectStore {
     return ok({ project: publicProject.value, version: parsedVersion.value })
   }
 
+  async function listShares(
+    projectId: string,
+    ownerSessionId: string
+  ): Promise<StorageResult<ShareToken[]>> {
+    const owned = await requireOwnedProject(
+      "listShares",
+      projectId,
+      ownerSessionId
+    )
+    if (!owned.ok) return owned
+
+    // No `.is("revoked_at", null)` here on purpose — see types.ts's doc
+    // comment: this method is the *history* view (live + revoked), unlike
+    // getShareForVersion below.
+    const { data, error } = await client
+      .from(SHARES_TABLE)
+      .select()
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false })
+
+    if (error) return dbError("listShares", error)
+
+    const shares: ShareToken[] = []
+    for (const row of data ?? []) {
+      const parsed = parseShareRow(row)
+      if (!parsed.ok) return parsed
+      shares.push(parsed.value)
+    }
+    return ok(shares)
+  }
+
+  async function getShareForVersion(
+    projectId: string,
+    versionId: string,
+    ownerSessionId: string
+  ): Promise<StorageResult<ShareToken | null>> {
+    const owned = await requireOwnedProject(
+      "getShareForVersion",
+      projectId,
+      ownerSessionId
+    )
+    if (!owned.ok) return owned
+
+    // Duplicate-prevention is deliberately NOT enforced here (or in
+    // createShare): a partial unique index on (version_id) where
+    // revoked_at is null would be the right DB-level guard, but adding one
+    // is a migration, and this task is schema-reads-only. Until that
+    // lands, the caller (the share dialog) is expected to call this method
+    // first and only call createShare when it returns null — a TOCTOU race
+    // between two tabs is a real but low-stakes gap for an unlisted-link
+    // MVP (worst case: two live tokens for one version, both revocable),
+    // not one worth a schema change to close right now.
+    //
+    // `.is("revoked_at", null)` is pushed down to SQL rather than fetched
+    // and filtered in JS: this is what lets Postgres satisfy the query from
+    // `shares_live_token_idx` (the partial index over live tokens,
+    // supabase/migrations/20260806073122_create_shares.sql) as a full scan
+    // of just the live rows plus a Filter on project_id/version_id, instead
+    // of scanning every revoked share too — confirmed locally with
+    // `set enable_seqscan = off; explain ...`, which picks
+    // "Index Scan using shares_live_token_idx on shares" for this exact
+    // predicate shape. (On this repo's near-empty local table the planner's
+    // cost estimate still prefers a plain Seq Scan, correctly, until the
+    // table is bigger — the index is there for when it is.)
+    const { data, error } = await client
+      .from(SHARES_TABLE)
+      .select()
+      .eq("project_id", projectId)
+      .eq("version_id", versionId)
+      .is("revoked_at", null)
+      .maybeSingle()
+
+    if (error) return dbError("getShareForVersion", error)
+    if (!data) return ok(null)
+
+    return parseShareRow(data)
+  }
+
   return {
     createProject,
     getProject,
@@ -483,6 +561,8 @@ export function createProjectStore(client: SupabaseClient): ProjectStore {
     createShare,
     revokeShare,
     resolveShare,
+    listShares,
+    getShareForVersion,
   }
 }
 

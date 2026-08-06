@@ -114,6 +114,40 @@ export interface ProjectStore {
   ): Promise<StorageResult<void>>
 
   /**
+   * F-PS-009 owner-side lookup: every share ever created for this project
+   * (live *and* revoked), newest first. Revoked shares are included
+   * deliberately — the share dialog has to render "no share" and "revoked
+   * share" differently (the latter still shows what was shared and when),
+   * and only this method has that history; `getShareForVersion` collapses
+   * it back down to "is there a live one" for the common on-mount case.
+   * Fails with `not_found` if `projectId` isn't owned by `ownerSessionId`
+   * (never leaks existence, matching every other ownership-gated method).
+   */
+  listShares(
+    projectId: string,
+    ownerSessionId: string
+  ): Promise<StorageResult<ShareToken[]>>
+
+  /**
+   * F-PS-009 owner-side lookup: the live (non-revoked) share pinned to
+   * `versionId`, if any — what the share dialog calls on mount/reload so it
+   * can show an existing link instead of minting a duplicate one. Returns
+   * `value: null` (not an error) when no live share exists for that
+   * version, same "absence isn't failure" shape as `getProject`. Fails with
+   * `not_found` if `projectId` isn't owned by `ownerSessionId`.
+   *
+   * This layer does not *prevent* a second live share from being created
+   * for the same version (`createShare` is unchanged) — see
+   * `project-store.ts`'s comment on `getShareForVersion` for why that's a
+   * caller concern here, not a store-layer invariant.
+   */
+  getShareForVersion(
+    projectId: string,
+    versionId: string,
+    ownerSessionId: string
+  ): Promise<StorageResult<ShareToken | null>>
+
+  /**
    * F-PS-009 playback-only resolution — **deliberately takes no
    * `ownerSessionId`**: a live share token itself is the credential. Never
    * returns the owner session id or any field not in `PublicProject`.

@@ -1,6 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
-import { buildGeneratedVersion, freshSessionId } from "./support/fixtures"
+import {
+  buildGeneratedVersion,
+  buildRevisedVersion,
+  freshSessionId,
+} from "./support/fixtures"
 import { deleteProjects, ensureStackReachable, store } from "./support/store"
 
 beforeAll(ensureStackReachable)
@@ -205,5 +209,223 @@ describe("revokeShare", () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.error.kind).toBe("not_found")
+  })
+})
+
+describe("listShares", () => {
+  it("F-PS-009 · 소유자만 공유 목록을 조회할 수 있다 — returns this project's shares only, newest first, live and revoked distinguished", async () => {
+    const ownerSessionId = freshSessionId()
+    const { project, version } = await setUpProjectWithVersion(ownerSessionId)
+
+    // A second version on the same project, so we can prove listShares
+    // returns every share for the project, not just one per version.
+    const secondVersion = await store.appendVersion(
+      project.id,
+      ownerSessionId,
+      buildRevisedVersion({
+        projectId: project.id,
+        history: [version],
+        graph: version.graph,
+      })
+    )
+    expect(secondVersion.ok).toBe(true)
+    if (!secondVersion.ok) return
+
+    const firstShare = await store.createShare(
+      project.id,
+      ownerSessionId,
+      version.id
+    )
+    expect(firstShare.ok).toBe(true)
+    if (!firstShare.ok) return
+    const revoked = await store.revokeShare(firstShare.value.token, ownerSessionId)
+    expect(revoked.ok).toBe(true)
+
+    const secondShare = await store.createShare(
+      project.id,
+      ownerSessionId,
+      secondVersion.value.id
+    )
+    expect(secondShare.ok).toBe(true)
+    if (!secondShare.ok) return
+
+    // A share on a different project must never show up here.
+    const otherOwnerSessionId = freshSessionId()
+    const other = await setUpProjectWithVersion(otherOwnerSessionId)
+    const otherShare = await store.createShare(
+      other.project.id,
+      otherOwnerSessionId,
+      other.version.id
+    )
+    expect(otherShare.ok).toBe(true)
+
+    const result = await store.listShares(project.id, ownerSessionId)
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.map((share) => share.token)).toEqual([
+      secondShare.value.token,
+      firstShare.value.token,
+    ])
+    expect(result.value.find((s) => s.token === firstShare.value.token)?.revokedAt).not.toBeNull()
+    expect(result.value.find((s) => s.token === secondShare.value.token)?.revokedAt).toBeNull()
+  })
+
+  it("F-PS-009 · a project with no shares returns an empty list, not an error", async () => {
+    const ownerSessionId = freshSessionId()
+    const { project } = await setUpProjectWithVersion(ownerSessionId)
+
+    const result = await store.listShares(project.id, ownerSessionId)
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value).toEqual([])
+  })
+
+  it("F-PS-009 · a non-owner gets not_found and learns nothing about existence", async () => {
+    const ownerSessionId = freshSessionId()
+    const { project, version } = await setUpProjectWithVersion(ownerSessionId)
+    const share = await store.createShare(project.id, ownerSessionId, version.id)
+    expect(share.ok).toBe(true)
+
+    const result = await store.listShares(project.id, freshSessionId())
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.kind).toBe("not_found")
+    if (result.error.kind !== "not_found") return
+    expect(result.error.entity).toBe("project")
+  })
+})
+
+describe("getShareForVersion", () => {
+  it("F-PS-009 · finds the live share pinned to a specific version", async () => {
+    const ownerSessionId = freshSessionId()
+    const { project, version } = await setUpProjectWithVersion(ownerSessionId)
+    const share = await store.createShare(project.id, ownerSessionId, version.id)
+    expect(share.ok).toBe(true)
+    if (!share.ok) return
+
+    const result = await store.getShareForVersion(
+      project.id,
+      version.id,
+      ownerSessionId
+    )
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value?.token).toBe(share.value.token)
+    expect(result.value?.revokedAt).toBeNull()
+  })
+
+  it("F-PS-009 · returns none once the version's share has been revoked", async () => {
+    const ownerSessionId = freshSessionId()
+    const { project, version } = await setUpProjectWithVersion(ownerSessionId)
+    const share = await store.createShare(project.id, ownerSessionId, version.id)
+    expect(share.ok).toBe(true)
+    if (!share.ok) return
+
+    const revoked = await store.revokeShare(share.value.token, ownerSessionId)
+    expect(revoked.ok).toBe(true)
+
+    const result = await store.getShareForVersion(
+      project.id,
+      version.id,
+      ownerSessionId
+    )
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value).toBeNull()
+  })
+
+  it("F-PS-009 · never returns another project's or another version's share", async () => {
+    const ownerSessionId = freshSessionId()
+    const { project, version } = await setUpProjectWithVersion(ownerSessionId)
+
+    const secondVersion = await store.appendVersion(
+      project.id,
+      ownerSessionId,
+      buildRevisedVersion({
+        projectId: project.id,
+        history: [version],
+        graph: version.graph,
+      })
+    )
+    expect(secondVersion.ok).toBe(true)
+    if (!secondVersion.ok) return
+
+    // Share pinned to the *other* version on the same project.
+    const shareOnSecond = await store.createShare(
+      project.id,
+      ownerSessionId,
+      secondVersion.value.id
+    )
+    expect(shareOnSecond.ok).toBe(true)
+
+    // Share pinned to the same version.id would be a UUID collision across
+    // projects and can't happen; instead prove cross-project isolation with
+    // a distinct project + version sharing nothing.
+    const otherOwnerSessionId = freshSessionId()
+    const other = await setUpProjectWithVersion(otherOwnerSessionId)
+    const otherShare = await store.createShare(
+      other.project.id,
+      otherOwnerSessionId,
+      other.version.id
+    )
+    expect(otherShare.ok).toBe(true)
+    if (!otherShare.ok) return
+
+    const resultForFirstVersion = await store.getShareForVersion(
+      project.id,
+      version.id,
+      ownerSessionId
+    )
+    expect(resultForFirstVersion.ok).toBe(true)
+    if (resultForFirstVersion.ok) expect(resultForFirstVersion.value).toBeNull()
+
+    const resultForOtherProject = await store.getShareForVersion(
+      other.project.id,
+      other.version.id,
+      otherOwnerSessionId
+    )
+    expect(resultForOtherProject.ok).toBe(true)
+    if (resultForOtherProject.ok) {
+      expect(resultForOtherProject.value?.token).toBe(otherShare.value.token)
+    }
+  })
+
+  it("F-PS-009 · a project with no share for that version returns null, not an error", async () => {
+    const ownerSessionId = freshSessionId()
+    const { project, version } = await setUpProjectWithVersion(ownerSessionId)
+
+    const result = await store.getShareForVersion(
+      project.id,
+      version.id,
+      ownerSessionId
+    )
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value).toBeNull()
+  })
+
+  it("F-PS-009 · a non-owner gets not_found and learns nothing about existence", async () => {
+    const ownerSessionId = freshSessionId()
+    const { project, version } = await setUpProjectWithVersion(ownerSessionId)
+    const share = await store.createShare(project.id, ownerSessionId, version.id)
+    expect(share.ok).toBe(true)
+
+    const result = await store.getShareForVersion(
+      project.id,
+      version.id,
+      freshSessionId()
+    )
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.kind).toBe("not_found")
+    if (result.error.kind !== "not_found") return
+    expect(result.error.entity).toBe("project")
   })
 })
