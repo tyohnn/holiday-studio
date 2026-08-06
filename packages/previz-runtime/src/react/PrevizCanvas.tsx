@@ -59,6 +59,30 @@ function EnvironmentLighting({ environment }: { environment: SceneGraph["environ
   )
 }
 
+/**
+ * The handle `onReady` hands back once the R3F root has created its
+ * `WebGLRenderer`/`Scene`/`Camera` and mounted this component's children
+ * (`CameraRig`, `EnvironmentLighting`, the ground plane, `ActorRig`s,
+ * `PropMesh`es) — see `docs/architecture/03-runtime.md` §6.
+ *
+ * This is the seam D-02's offline export path needs:
+ * `renderFrames`/`iterateFrameTimes` (`export.ts`) are a pure `t`-stepper
+ * with no renderer of their own (deliberately — they stay usable from
+ * tests without a GPU). A capture pass wires the two together: get this
+ * handle once via `onReady`, then for each `t` from `iterateFrameTimes`,
+ * re-render `PrevizCanvas` at that `t` (so `CameraRig`/`ActorRig`'s
+ * `useLayoutEffect`s apply the new `evaluate()` frame to `camera`/`scene`
+ * synchronously) and call `gl.render(scene, camera)` directly — never
+ * through R3F's `useFrame`/rAF loop, which is preview-only and must not be
+ * on the export path (a backgrounded/suspended tab, common during a long
+ * export, never fires `requestAnimationFrame`).
+ */
+export type PrevizReadyState = {
+  gl: THREE.WebGLRenderer
+  scene: THREE.Scene
+  camera: THREE.Camera
+}
+
 export type PrevizCanvasProps = {
   graph: SceneGraph
   /** Playback (or capture) time in seconds; owned by the caller — see the file header. */
@@ -66,9 +90,19 @@ export type PrevizCanvasProps = {
   reducedMotion?: boolean
   className?: string
   style?: CSSProperties
+  /**
+   * Fires once, after the underlying `<Canvas>` has created its
+   * `WebGLRenderer` and this component's first frame has been applied to
+   * it (mirrors R3F's `<Canvas onCreated>`, scoped to the three handles
+   * export/verification actually need). Not required for live preview —
+   * `usePlaybackClock` + normal React re-renders already keep the scene in
+   * sync — this exists for callers that need to drive rendering
+   * themselves (export, and read-back verification).
+   */
+  onReady?: (state: PrevizReadyState) => void
 }
 
-export function PrevizCanvas({ graph, t, reducedMotion = false, className, style }: PrevizCanvasProps) {
+export function PrevizCanvas({ graph, t, reducedMotion = false, className, style, onReady }: PrevizCanvasProps) {
   const frame = useMemo(() => evaluate(graph, t, { reducedMotion }), [graph, t, reducedMotion])
 
   return (
@@ -91,7 +125,11 @@ export function PrevizCanvas({ graph, t, reducedMotion = false, className, style
           maxWidth: "100%",
         }}
       >
-        <Canvas shadows camera={{ fov: frame.camera.fovDeg, near: 0.1, far: 200 }}>
+        <Canvas
+          shadows
+          camera={{ fov: frame.camera.fovDeg, near: 0.1, far: 200 }}
+          onCreated={(state) => onReady?.({ gl: state.gl, scene: state.scene, camera: state.camera })}
+        >
           <CameraRig camera={frame.camera} />
           <EnvironmentLighting environment={graph.environment} />
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>

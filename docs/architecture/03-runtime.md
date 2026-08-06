@@ -145,6 +145,8 @@ for (let f = 0; f < ceil(totalDurationSec * fps); f++) {
 - 진행률은 `f / totalFrames`로 정확히 계산해 UI에 표시한다.
 - 실패는 프로젝트를 손상시키지 않는다 — export는 순수 읽기 (F-PS-008).
 
+**`renderer`/`scene`/`camera`의 출처 (2026-08-06 추가):** `export.ts`의 `renderFrames`/`iterateFrameTimes`는 위 의사코드에서 `applyFrame`/`evaluate` 줄만 실제로 구현한 **순수 `t` 스테퍼**다 — three.js도, `useFrame`/rAF도 모른다 (테스트가 GPU 없이 돌아야 하므로 의도적). `renderer.render(scene, camera)` 줄이 쓸 살아있는 `WebGLRenderer`/`Scene`/`Camera`는 `PrevizCanvas`의 `onReady?: (state: { gl, scene, camera }) => void` prop(`src/react/PrevizCanvas.tsx`)에서 나온다 — R3F `<Canvas onCreated>`를 감싼 것으로, 캔버스가 마운트되고 이 컴포넌트의 자식(`CameraRig`, `ActorRig`, ...)이 첫 프레임을 적용한 뒤 한 번 호출된다. export 캡처 루프는 (아직 구현되지 않음, 이 스캐폴딩만 존재) `onReady`로 핸들을 한 번 얻고, `iterateFrameTimes`가 낸 각 `t`마다 `PrevizCanvas`를 그 `t`로 리렌더해 `useLayoutEffect`들이 동기적으로 `camera`/`scene`에 적용되게 한 다음 `gl.render(scene, camera)`를 직접 호출한다 — R3F의 `useFrame` 루프(=rAF 기반, 프리뷰 전용)는 절대 거치지 않는다. 이건 장식이 아니라 필수다: 탭이 백그라운드/숨김 상태면 `requestAnimationFrame`은 아예 실행되지 않고(브라우저가 절전을 위해 멈춘다), 긴 export가 그 상태로 멈춰버린다 — `gl.render`를 직접 호출하는 경로는 이 문제와 무관하다.
+
 ---
 
 ## 7. 실패 처리
@@ -156,6 +158,8 @@ for (let f = 0; f < ceil(totalDurationSec * fps); f++) {
 | WebGL 컨텍스트 손실 | 에러 상태로 전환, 프로젝트 데이터는 그대로. 재시도 제공. |
 
 런타임 오류가 편집 중인 프로젝트를 손상시켜서는 안 된다 (F-PS-003 인수 조건). 런타임이 그래프를 변형하지 않으므로 이는 구조적으로 보장된다.
+
+**dev 환경 노트 (2026-08-06 수정):** `apps/web`은 `next.config.ts`에서 `reactStrictMode: false`로 명시적으로 끈다. `@react-three/fiber@9.7.0`의 `<Canvas>`는 unmount 시 `gl.forceContextLoss()`를 500ms 뒤에 무조건 예약하고, 그 canvas가 그사이 재사용됐는지 확인하지 않는다 (`unmountComponentAtNode`, R3F 내부). Next의 app router는 dev에서 기본적으로 React Strict Mode를 켜고, Strict Mode는 mount 직후 effect를 한 번 더 mount→cleanup→mount로 왕복시킨다 — 이 cleanup이 바로 그 500ms 예약을 걸고, 두 번째 mount는 (같은 canvas·같은 renderer를 재사용하며) 정상 렌더를 계속하지만, 예약된 타이머는 취소되지 않은 채 살아있다가 ~500ms 뒤 지금 살아있는 컨텍스트를 강제로 잃게 만든다. 위 표의 "WebGL 컨텍스트 손실" 에러 상태·재시도는 여전히 유효한 방어선(진짜 컨텍스트 손실 — 탭 절전, GPU 드라이버 리셋 등 — 은 계속 이 경로로 처리된다)이지만, dev에서 매 첫 로드마다 그 상태로 떨어지는 건 이 R3F/Strict Mode 상호작용 때문이었다 (업스트림 미해결: [pmndrs/react-three-fiber#1004](https://github.com/pmndrs/react-three-fiber/issues/1004)). Strict Mode를 끄는 건 dev 전용 진단 기능 하나를 끄는 것뿐이고, 프로덕션 빌드는 애초에 effect를 두 번 부르지 않으므로 이 경로에 영향받지 않는다.
 
 ---
 
