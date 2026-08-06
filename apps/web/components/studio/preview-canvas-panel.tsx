@@ -10,12 +10,41 @@
  * so it's dynamically imported with `ssr: false` — this also gives the
  * "loading" state real meaning (the runtime bundle/WebGL context spinning
  * up) instead of a state that never has anything to show.
+ *
+ * This is also the one place in the component tree that holds a live
+ * `PrevizReadyState` (`gl`/`scene`/`camera`) — `03-runtime.md` §6's export
+ * seam. `requestExport` (exposed via `ref`, see `PreviewCanvasHandle`)
+ * drives `@previz/previz-runtime/capture`'s `encodePreviz` using exactly
+ * that handle: `applyFrame` sets `captureT` and flushes synchronously so
+ * `PrevizCanvas`'s `useLayoutEffect`s (`CameraRig`/`ActorRig`) apply the new
+ * frame to the *live* three.js objects before `gl.render()` is called —
+ * never through R3F's `useFrame`/rAF loop, which stays preview-only.
+ * `captureT` (not the panel's own `t` prop) is what actually reaches
+ * `PrevizCanvas` while a capture is running, so a synchronous re-render
+ * during export never fights with the playback clock still ticking `t` in
+ * the background; `requestExport`'s `finally` clears `captureT` so preview
+ * playback resumes exactly where the clock already is.
  */
 
 import dynamic from "next/dynamic"
-import { useCallback, useEffect, useRef, useState } from "react"
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react"
+import { flushSync } from "react-dom"
 import { IconAlertTriangle, IconRotateClockwise2 } from "@tabler/icons-react"
 import type { SceneGraph } from "@previz/scene-graph"
+import {
+  encodePreviz,
+  PrevizExportError,
+  type CameraLike,
+  type EncodePrevizResult,
+} from "@previz/previz-runtime/capture"
+import type { PrevizReadyState } from "@previz/previz-runtime/react"
 import { Button } from "@workspace/ui/components/button"
 import { CanvasErrorBoundary } from "@/components/studio/canvas-error-boundary"
 
@@ -70,17 +99,110 @@ export type PreviewCanvasPanelProps = {
   graph: SceneGraph
   t: number
   reducedMotion: boolean
+  /**
+   * Fires once `PrevizCanvas`'s `onReady` handle has arrived (see
+   * `PrevizCanvas`'s doc comment). Lets a caller (the Export control) keep
+   * its trigger disabled until `requestExport` can actually succeed,
+   * instead of surfacing a "not ready" failure after the fact.
+   */
+  onCanvasReady?: () => void
 }
 
-export function PreviewCanvasPanel({
-  graph,
-  t,
-  reducedMotion,
-}: PreviewCanvasPanelProps) {
+/**
+ * What `requestExport` needs beyond `graph` (already known to this panel) —
+ * mirrors `EncodePrevizOptions` minus `gl`/`scene`/`camera`/`applyFrame`
+ * (this panel supplies those from its own `onReady` handle) and minus
+ * `reducedMotion` (deliberately *not* caller-overridable here — this panel
+ * always exports with the same `reducedMotion` prop it's already rendering
+ * preview with, so the captured file can never disagree with what
+ * `CameraRig`'s `useLayoutEffect` is actually applying to the live camera
+ * during the capture loop).
+ */
+export type RequestExportOptions = {
+  onProgress?: (progress: number) => void
+  signal?: AbortSignal
+}
+
+export type PreviewCanvasHandle = {
+  /**
+   * F-PS-008 export entry point. Rejects with `PrevizExportError` (reason
+   * `"unsupported"`) if the canvas hasn't finished mounting yet — callers
+   * (the Export dialog) should keep the trigger disabled until preview is
+   * visibly ready, so this is a defensive guard, not the primary UX.
+   */
+  requestExport(options: RequestExportOptions): Promise<EncodePrevizResult>
+}
+
+export const PreviewCanvasPanel = forwardRef<
+  PreviewCanvasHandle,
+  PreviewCanvasPanelProps
+>(function PreviewCanvasPanel({ graph, t, reducedMotion, onCanvasReady }, ref) {
   // Bumping this both resets the error boundary and remounts `PrevizCanvas`
   // (via `key`) so a WebGL-context-loss or thrown render error gets a fresh
   // canvas on retry — the scene graph itself was never touched (F-PS-003).
   const [resetCount, setResetCount] = useState(0)
+
+  // The live `WebGLRenderer`/`Scene`/`Camera` handle from `PrevizCanvas`'s
+  // `onReady` (03-runtime.md §6). A ref, not state — export doesn't need a
+  // re-render when this arrives, and swapping it on every `retry()` must
+  // not itself trigger extra renders.
+  const readyRef = useRef<PrevizReadyState | null>(null)
+
+  // While non-null, this drives `PrevizCanvas`'s `t` prop instead of the
+  // panel's own `t` (the playback clock) — see the file header. `null`
+  // means "not currently capturing", i.e. normal live preview.
+  const [captureT, setCaptureT] = useState<number | null>(null)
+  const effectiveT = captureT ?? t
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      async requestExport(options: RequestExportOptions) {
+        const readyState = readyRef.current
+        if (!readyState) {
+          throw new PrevizExportError(
+            "unsupported",
+            "미리보기 캔버스가 아직 준비되지 않았어요."
+          )
+        }
+
+        try {
+          return await encodePreviz({
+            graph,
+            gl: readyState.gl,
+            scene: readyState.scene,
+            // `PrevizReadyState.camera` is typed as the base `THREE.Camera`
+            // (see `PrevizCanvas.tsx`), but `PrevizCanvas` only ever asks
+            // R3F for a `PerspectiveCamera` (`camera={{ fov, near, far }}`),
+            // which does have `aspect`/`updateProjectionMatrix` —
+            // `CameraLike`'s actual runtime requirements. `forceExportResolution`
+            // (`resolution.ts`) already guards both members as optional, so
+            // this cast can't silently skip that logic even if it were ever
+            // wrong.
+            camera: readyState.camera as unknown as CameraLike,
+            // Ignores the returned `FrameState` — `PrevizCanvas` already
+            // derives it from `t` via `evaluate()` internally
+            // (`useMemo(() => evaluate(graph, t, ...), [graph, t, ...])`);
+            // this only needs to move `t` and force a synchronous commit
+            // so `CameraRig`/`ActorRig`'s `useLayoutEffect`s apply the new
+            // frame before `encodePreviz` calls `gl.render()`.
+            applyFrame: (_frame, frameT) => {
+              flushSync(() => setCaptureT(frameT))
+            },
+            onProgress: options.onProgress,
+            signal: options.signal,
+            reducedMotion,
+          })
+        } finally {
+          // Always hand control back to the playback clock, whether the
+          // capture succeeded, failed, or was cancelled — a failed export
+          // must not leave the live preview stuck on a mid-capture frame.
+          setCaptureT(null)
+        }
+      },
+    }),
+    [graph, reducedMotion]
+  )
 
   // `docs/architecture/03-runtime.md` §7 lists "WebGL 컨텍스트 손실" as its
   // own failure mode, separate from a thrown render error: "에러 상태로
@@ -156,11 +278,15 @@ export function PreviewCanvasPanel({
           <PrevizCanvas
             key={resetCount}
             graph={graph}
-            t={t}
+            t={effectiveT}
             reducedMotion={reducedMotion}
+            onReady={(state) => {
+              readyRef.current = state
+              onCanvasReady?.()
+            }}
           />
         </CanvasErrorBoundary>
       )}
     </div>
   )
-}
+})
