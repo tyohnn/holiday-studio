@@ -1,0 +1,6 @@
+-- Previz Studio v0.1 — local seed data.
+--
+-- Intentionally empty. AGENTS.md 개발 규율: "시드 데이터는 supabase/seed.sql에 두고,
+-- 테스트가 의존하는 값은 시드가 아니라 테스트 픽스처로 만든다." Tests own their own
+-- fixtures (see packages/scene-graph/fixtures/ for the scene graph side); this file
+-- is not a dependency of any test suite.

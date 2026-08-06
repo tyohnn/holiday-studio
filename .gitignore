@@ -40,6 +40,11 @@ yarn-error.log*
 # vercel
 .vercel
 
+# supabase local dev artifacts (see supabase/README.md)
+supabase/.branches
+supabase/.temp
+supabase/.env.keys
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
