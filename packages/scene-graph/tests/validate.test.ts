@@ -27,42 +27,42 @@ function expectIssue(
 }
 
 describe("validate — invariants", () => {
-  it("a valid graph validates clean", () => {
+  it("01-scene-graph §0 · a valid graph validates clean", () => {
     const result = validate(base())
     expect(result.valid).toBe(true)
   })
 
-  it("I-1: aspect must be exactly 9:16", () => {
+  it("I-1 · aspect must be exactly 9:16", () => {
     const graph = base()
     const bad = { ...graph, meta: { ...graph.meta, aspect: "16:9" } }
     expectIssue(bad, "I-1", "validation_failed")
   })
 
-  it("I-1: fps must be exactly 24", () => {
+  it("I-1 · fps must be exactly 24", () => {
     const graph = base()
     const bad = { ...graph, meta: { ...graph.meta, fps: 30 } }
     expectIssue(bad, "I-1", "validation_failed")
   })
 
-  it("I-2: totalDurationSec must be within [5, 15]", () => {
+  it("I-2 · totalDurationSec must be within [5, 15]", () => {
     const graph = base()
     const bad = { ...graph, meta: { ...graph.meta, totalDurationSec: 20 } }
     expectIssue(bad, "I-2", "validation_failed")
   })
 
-  it("I-3: shots.length must be within [1, 3]", () => {
+  it("I-3 · shots.length must be within [1, 3]", () => {
     const graph = base()
     const bad = { ...graph, shots: [...graph.shots, graph.shots[0]] }
     expectIssue(bad, "I-3", "validation_failed")
   })
 
-  it("I-4: actors.length must be within [1, 2]", () => {
+  it("I-4 · actors.length must be within [1, 2]", () => {
     const graph = base()
     const bad = { ...graph, actors: [...graph.actors, graph.actors[0]] }
     expectIssue(bad, "I-4", "validation_failed")
   })
 
-  it("I-5: props.length must be within [0, 5]", () => {
+  it("I-5 · props.length must be within [0, 5]", () => {
     const graph = base()
     const sixProps = [
       ...graph.props,
@@ -74,7 +74,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-5", "validation_failed")
   })
 
-  it("I-6: shots must be contiguous and cover [0, totalDurationSec]", () => {
+  it("I-6 · shots must be contiguous and cover [0, totalDurationSec]", () => {
     const graph = base()
     const shots = graph.shots.slice()
     const secondShot = shots[1]
@@ -84,7 +84,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-6", "validation_failed")
   })
 
-  it("I-7: a beat must lie within its shot's time span", () => {
+  it("I-7 · a beat must lie within its shot's time span", () => {
     const graph = base()
     const shots = graph.shots.slice()
     const firstShot = shots[0]
@@ -102,7 +102,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-7", "validation_failed")
   })
 
-  it("I-8: beats belonging to the same actor may not overlap in time", () => {
+  it("I-8 · beats belonging to the same actor may not overlap in time", () => {
     const graph = base()
     const shots = graph.shots.slice()
     const firstShot = shots[0]
@@ -128,7 +128,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-8", "validation_failed")
   })
 
-  it("I-9: action must be one of the 5 supported values", () => {
+  it("I-9 · action must be one of the 5 supported values", () => {
     const graph = base()
     const firstShot = graph.shots[0]
     const firstBeat = firstShot?.beats[0]
@@ -148,7 +148,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-9", "unsupported_action")
   })
 
-  it("I-10: actorId/propId/target.ref must resolve to a real node", () => {
+  it("I-10 · actorId/propId/target.ref must resolve to a real node", () => {
     const graph = base()
     // A dangling beat.actorId is impossible under the ActorId enum (only
     // actor_a/actor_b exist) — exercise I-10 via a dangling *target*
@@ -179,7 +179,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-10", "dangling_reference")
   })
 
-  it("I-11: colorTag.key must be unique across actors", () => {
+  it("I-11 · colorTag.key must be unique across actors", () => {
     const graph = base()
     const actors = graph.actors.slice()
     const first = actors[0]
@@ -190,7 +190,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-11", "validation_failed")
   })
 
-  it("I-12: coordinates must be finite and within |x|,|z| <= 20, 0 <= y <= 10", () => {
+  it("I-12 · coordinates must be finite and within |x|,|z| <= 20, 0 <= y <= 10", () => {
     const graph = base()
     const actors = graph.actors.slice()
     const first = actors[0]
@@ -203,7 +203,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-12", "validation_failed")
   })
 
-  it("I-12: y must be within [0, 10]", () => {
+  it("I-12 · y must be within [0, 10]", () => {
     const graph = base()
     const props = graph.props.slice()
     const first = props[0]
@@ -213,7 +213,7 @@ describe("validate — invariants", () => {
     expectIssue(bad, "I-12", "validation_failed")
   })
 
-  it("never throws on garbage input", () => {
+  it("01-scene-graph §0 · validate never throws on garbage input", () => {
     expect(() => validate(null)).not.toThrow()
     expect(() => validate(undefined)).not.toThrow()
     expect(() => validate("not a graph")).not.toThrow()

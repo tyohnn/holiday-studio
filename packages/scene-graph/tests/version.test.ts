@@ -3,7 +3,7 @@ import { alleyEncounter, singleActorMonologue } from "../fixtures/index.js"
 import { createVersion, restoreForward, type Version } from "../src/version.js"
 
 describe("createVersion", () => {
-  it("starts at seq 1 for a project with no history", () => {
+  it("01-scene-graph §5 · starts at seq 1 for a project with no history", () => {
     const v = createVersion({
       id: "v1",
       projectId: "proj_1",
@@ -15,7 +15,7 @@ describe("createVersion", () => {
     expect(v.seq).toBe(1)
   })
 
-  it("increments seq per project, ignoring other projects' versions", () => {
+  it("01-scene-graph §5 · increments seq per project, ignoring other projects' versions", () => {
     const history: Version[] = [
       createVersion({
         id: "v1",
@@ -49,7 +49,7 @@ describe("createVersion", () => {
 })
 
 describe("restoreForward", () => {
-  it("grows history (returns a new version for the caller to append) and preserves actor ids", () => {
+  it("F-PS-007 · 복원이 기존 이력을 삭제하지 않는다 (actor id 보존 포함)", () => {
     const v1 = createVersion({
       id: "v1",
       projectId: "proj_1",
@@ -85,7 +85,7 @@ describe("restoreForward", () => {
     expect(result.version.graph).toEqual(v1.graph)
   })
 
-  it("fails cleanly for an unknown versionId instead of throwing", () => {
+  it("01-scene-graph §5 · fails cleanly for an unknown versionId instead of throwing", () => {
     const result = restoreForward([], "does-not-exist", {
       newVersionId: "v2",
       createdAt: "2026-01-02T00:00:00.000Z",

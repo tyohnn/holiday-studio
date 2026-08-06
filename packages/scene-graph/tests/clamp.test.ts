@@ -76,7 +76,7 @@ function graph(overrides: Partial<SceneGraph>): SceneGraph {
 }
 
 describe("clamp", () => {
-  it("shots: merges the trailing shots down to 3", () => {
+  it("01-scene-graph §0 · shots: merges the trailing shots down to 3", () => {
     const input = graph({
       shots: [
         shot("shot_1", 0, 2),
@@ -96,14 +96,14 @@ describe("clamp", () => {
     expect(report?.humanMessage.length).toBeGreaterThan(0)
   })
 
-  it("shots: a graph already within bounds is left untouched", () => {
+  it("01-scene-graph §0 · shots: a graph already within bounds is left untouched", () => {
     const input = graph({ shots: [shot("shot_1", 0, 8)] })
     const { graph: result, reports } = clamp(input)
     expect(result.shots).toHaveLength(1)
     expect(reports.find((r) => r.rule === "shots_merged")).toBeUndefined()
   })
 
-  it("actors: drops the least-involved actor down to 2 and repoints dangling refs", () => {
+  it("01-scene-graph §0 · actors: drops the least-involved actor down to 2 and repoints dangling refs", () => {
     const busyBeat = (id: string, startSec: number): Beat => ({
       id,
       actorId: "actor_b",
@@ -151,7 +151,7 @@ describe("clamp", () => {
     expect(report?.humanMessage.length).toBeGreaterThan(0)
   })
 
-  it("props: drops the farthest-from-subject props down to 5", () => {
+  it("01-scene-graph §0 · props: drops the farthest-from-subject props down to 5", () => {
     const prop = (id: string, x: number): Prop => ({
       id,
       name: id,
@@ -209,7 +209,7 @@ describe("clamp", () => {
     expect(report?.humanMessage.length).toBeGreaterThan(0)
   })
 
-  it("duration: scales shots down proportionally when over 15s", () => {
+  it("01-scene-graph §0 · duration: scales shots down proportionally when over 15s", () => {
     const input = graph({
       meta: { ...meta, totalDurationSec: 20 },
       shots: [shot("shot_1", 0, 10), shot("shot_2", 10, 10)],
@@ -229,7 +229,7 @@ describe("clamp", () => {
     expect(report?.humanMessage.length).toBeGreaterThan(0)
   })
 
-  it("duration: scales shots up proportionally when under 5s", () => {
+  it("01-scene-graph §0 · duration: scales shots up proportionally when under 5s", () => {
     const input = graph({
       meta: { ...meta, totalDurationSec: 3 },
       shots: [shot("shot_1", 0, 3)],
@@ -246,7 +246,7 @@ describe("clamp", () => {
     expect(report?.after).toBe(5)
   })
 
-  it("does not mutate the input graph", () => {
+  it("01-scene-graph §0 · clamp does not mutate the input graph", () => {
     const input = graph({
       shots: [
         shot("shot_1", 0, 2),

@@ -15,12 +15,12 @@ describe("fixtures", () => {
   }
 
   for (const [name, graph] of Object.entries(fixtures)) {
-    it(`${name} parses cleanly via SceneGraphSchema`, () => {
+    it(`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 — ${name} parses cleanly via SceneGraphSchema`, () => {
       const parsed = SceneGraphSchema.safeParse(graph)
       expect(parsed.success).toBe(true)
     })
 
-    it(`${name} validates clean`, () => {
+    it(`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 — ${name} validates clean`, () => {
       const result = validate(graph)
       if (!result.valid) {
         // Surface issues in the failure message for easier debugging.
@@ -32,7 +32,7 @@ describe("fixtures", () => {
     })
   }
 
-  it("max-bounds sits at the documented upper bounds", () => {
+  it("01-scene-graph §7 · max-bounds sits at the documented upper bounds", () => {
     expect(maxBounds.actors).toHaveLength(2)
     expect(maxBounds.shots).toHaveLength(3)
     expect(maxBounds.props).toHaveLength(5)

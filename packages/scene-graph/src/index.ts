@@ -73,3 +73,39 @@ export type {
 
 export { createVersion, restoreForward } from "./version.js"
 export type { Version, VersionOrigin, RestoreResult } from "./version.js"
+
+export {
+  GroundVec2Schema,
+  DraftActorRefSchema,
+  DraftRefSchema,
+  DraftMetaSchema,
+  DraftTimeOfDaySchema,
+  DraftBrightnessSchema,
+  DraftEnvironmentSchema,
+  DraftActorSchema,
+  DraftPropSchema,
+  DraftCameraSchema,
+  DraftBeatParamsSchema,
+  DraftBeatSchema,
+  DraftShotSchema,
+  SceneDraftSchema,
+} from "./draft.js"
+export type {
+  GroundVec2,
+  DraftActorRef,
+  DraftRef,
+  DraftMeta,
+  DraftTimeOfDay,
+  DraftBrightness,
+  DraftEnvironment,
+  DraftActor,
+  DraftProp,
+  DraftCamera,
+  DraftBeatParams,
+  DraftBeat,
+  DraftShot,
+  SceneDraft,
+} from "./draft.js"
+
+export { materialize } from "./materialize.js"
+export type { MaterializeParams, MaterializeResult } from "./materialize.js"

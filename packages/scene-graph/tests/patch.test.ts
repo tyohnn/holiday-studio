@@ -8,7 +8,7 @@ function base(): SceneGraph {
 }
 
 describe("applyPatch — minimality", () => {
-  it("a camera-only op leaves actors, props, and every beats array byte-identical", () => {
+  it("F-PS-005 · 관련 없는 샷·actor가 바뀌지 않는다 — camera-only op", () => {
     const input = base()
     const ops: PatchOp[] = [
       { op: "set_camera_framing", shotId: "shot_1", framing: "close" },
@@ -30,7 +30,7 @@ describe("applyPatch — minimality", () => {
     expect(result.graph.shots[0]?.camera.framing).toBe("close")
   })
 
-  it("an actor-only op (rename) leaves every shot's camera byte-identical", () => {
+  it("F-PS-005 · 관련 없는 샷·actor가 바뀌지 않는다 — actor rename op", () => {
     const input = base()
     const ops: PatchOp[] = [
       { op: "set_actor_name", actorId: "actor_b", name: "새 이름" },
@@ -52,7 +52,7 @@ describe("applyPatch — minimality", () => {
     )
   })
 
-  it("never touches actor.id, colorTag.key, or meta.sourcePrompt", () => {
+  it("I-11 · applyPatch never touches actor.id, colorTag.key, or meta.sourcePrompt", () => {
     const input = base()
     const ops: PatchOp[] = [
       { op: "set_actor_name", actorId: "actor_a", name: "다른 이름" },
@@ -75,7 +75,7 @@ describe("applyPatch — minimality", () => {
 })
 
 describe("applyPatch — atomicity", () => {
-  it("rolls back the whole batch if any op fails, leaving the input untouched", () => {
+  it("01-scene-graph §4 · op 목록을 원자적으로 적용한다 — 하나라도 실패하면 전체 롤백", () => {
     const input = base()
     const snapshot = structuredClone(input)
 
@@ -97,7 +97,7 @@ describe("applyPatch — atomicity", () => {
     expect(input).toEqual(snapshot)
   })
 
-  it("rolls back when the final validate() step fails", () => {
+  it("F-PS-005 · 실패 후 원본 버전이 그대로 재생된다", () => {
     const input = base()
     const snapshot = structuredClone(input)
 
@@ -132,7 +132,7 @@ describe("applyPatch — atomicity", () => {
 })
 
 describe("applyPatch — behavior", () => {
-  it("nudge_camera applies a cumulative positional delta without re-deriving from the framing table", () => {
+  it("01-scene-graph §4 · nudge_camera applies a cumulative positional delta without re-deriving from the framing table", () => {
     const input = base()
     const before = input.shots[0]?.camera.start.position
     const ops: PatchOp[] = [
@@ -149,7 +149,7 @@ describe("applyPatch — behavior", () => {
     )
   })
 
-  it("moving an actor who is a camera subject re-derives that shot's camera, but not unrelated shots", () => {
+  it("01-scene-graph §4 · normalize()가 영향받은 샷의 카메라만 재해석하고 무관한 샷은 그대로 둔다", () => {
     const input = base()
     // shot_1 and shot_3 are framed on actor_a; shot_2 is framed on actor_b.
     const ops: PatchOp[] = [
@@ -164,7 +164,7 @@ describe("applyPatch — behavior", () => {
     expect(result.graph.shots[1]?.camera).toEqual(input.shots[1]?.camera)
   })
 
-  it("reorder_shots requires an exact permutation of existing shot ids", () => {
+  it("01-scene-graph §4 · reorder_shots requires an exact permutation of existing shot ids", () => {
     const input = base()
     const ops: PatchOp[] = [
       { op: "reorder_shots", order: ["shot_2", "shot_1"] }, // missing shot_3
@@ -173,7 +173,7 @@ describe("applyPatch — behavior", () => {
     expect(result.ok).toBe(false)
   })
 
-  it("add_shot pushing past the 3-shot bound gets clamped back down, with a report", () => {
+  it("01-scene-graph §4 · add_shot pushing past the 3-shot bound gets clamped back down, with a report", () => {
     const input = base()
     const newShot: PatchOp = {
       op: "add_shot",
@@ -200,7 +200,7 @@ describe("applyPatch — behavior", () => {
     )
   })
 
-  it("remove_shot drops a shot and renormalizes timing", () => {
+  it("01-scene-graph §4 · remove_shot drops a shot and renormalizes timing", () => {
     const input = base()
     const result = applyPatch(input, [{ op: "remove_shot", shotId: "shot_2" }])
     expect(result.ok).toBe(true)

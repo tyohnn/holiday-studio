@@ -47,14 +47,14 @@ describe("resolveCamera", () => {
   ]
 
   for (const intent of intents) {
-    it(`is deterministic for ${intent.framing}/${intent.move}/${intent.subject.kind}`, () => {
+    it(`01-scene-graph §3 · resolveCamera is deterministic for ${intent.framing}/${intent.move}/${intent.subject.kind}`, () => {
       const a = resolveCamera(intent, alleyEncounter)
       const b = resolveCamera(intent, alleyEncounter)
       expect(a).toEqual(b)
     })
   }
 
-  it("static moves have no end pose", () => {
+  it("01-scene-graph §2 · static moves have no end pose", () => {
     const result = resolveCamera(
       {
         framing: "medium",
@@ -66,7 +66,7 @@ describe("resolveCamera", () => {
     expect(result.end).toBeUndefined()
   })
 
-  it("non-static moves always have an end pose", () => {
+  it("01-scene-graph §2 · non-static moves always have an end pose", () => {
     for (const move of [
       "dolly_in",
       "dolly_out",
@@ -82,7 +82,7 @@ describe("resolveCamera", () => {
     }
   })
 
-  it("fovDeg stays within the documented [20, 75] bound for every framing", () => {
+  it("01-scene-graph §2 · fovDeg stays within the documented [20, 75] bound for every framing", () => {
     const framings = [
       "wide",
       "medium",
@@ -101,7 +101,7 @@ describe("resolveCamera", () => {
     }
   })
 
-  it("does not mutate the input graph", () => {
+  it("01-scene-graph §3 · resolveCamera does not mutate the input graph", () => {
     const snapshot = structuredClone(alleyEncounter)
     resolveCamera(
       {
