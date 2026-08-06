@@ -1,21 +1,45 @@
 import Link from "next/link"
 import { IconLinkOff } from "@tabler/icons-react"
+import { createProjectStoreFromEnv } from "@previz/storage"
+
+import { SharePlayer } from "@/components/share/share-player"
+import { resolveShareViewState } from "@/lib/share/token-state"
 
 type ShareViewerPageProps = {
   params: Promise<{ token: string }>
 }
 
-// Share Viewer (IA-PS-040 / PG-PS-004) — route with the invalid/revoked
-// token error state only. There is no share resolver wired up yet
-// (F-PS-009 / D-06's `resolveShare`), so every token currently resolves to
-// this state; the read-only player lands once shares can be created.
+// Share Viewer (IA-PS-040 / PG-PS-004 / F-PS-009). Resolves the token via
+// `@previz/storage`'s `resolveShare` — a live token renders a read-only
+// player of the pinned version (`SharePlayer`); a missing, revoked, or
+// otherwise unresolvable token renders the same safe "invalid link" state
+// as before (`resolveShareViewState` collapses all of those into one
+// `"invalid"` branch on purpose — see that module's header). Private by
+// default (D-01): nothing here is reachable without the exact token, and
+// `resolveShare` never returns an owner session id or edit path.
 export default async function ShareViewerPage({
   params,
 }: ShareViewerPageProps) {
-  // Awaited (not rendered) to keep the route dynamic on the token segment
-  // once resolveShare(token) exists — no lookup happens yet.
-  await params
+  const { token } = await params
 
+  const store = createProjectStoreFromEnv()
+  const result = await store.resolveShare(token)
+  const state = resolveShareViewState(result)
+
+  if (state.kind === "invalid") {
+    return <InvalidShareLink />
+  }
+
+  const { project, version } = state.share
+
+  return (
+    <main className="flex min-h-svh flex-col items-center bg-black">
+      <SharePlayer title={project.title} graph={version.graph} />
+    </main>
+  )
+}
+
+function InvalidShareLink() {
   return (
     <main className="flex min-h-svh items-center justify-center px-4 py-16 sm:px-6">
       <div className="flex max-w-sm flex-col items-center gap-3 text-center">
