@@ -10,7 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@previz/scene-graph": "workspace:*"
+    "@previz/scene-graph": "workspace:*",
+    "mp4-muxer": "^5.2.2"
   },
   "peerDependencies": {
     "@react-three/fiber": "^9.7.0",
@@ -32,6 +33,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./react": "./src/react/index.ts"
+    "./react": "./src/react/index.ts",
+    "./capture": "./src/capture/index.ts"
   }
 }

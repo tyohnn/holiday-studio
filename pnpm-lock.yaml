@@ -108,6 +108,9 @@ importers:
       typescript:
         specifier: ^5
         version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@20.19.41)(jiti@2.7.0)(lightningcss@1.32.0)
 
   packages/agent:
     dependencies:
@@ -190,6 +193,9 @@ importers:
       '@previz/scene-graph':
         specifier: workspace:*
         version: link:../scene-graph
+      mp4-muxer:
+        specifier: ^5.2.2
+        version: 5.2.2
     devDependencies:
       '@react-three/drei':
         specifier: ^10.7.8
@@ -6749,7 +6755,7 @@ snapshots:
       semver: 7.8.5
       slash: 3.0.0
       source-map: 0.7.6
-      tinyglobby: 0.2.16
+      tinyglobby: 0.2.17
     optionalDependencies:
       chokidar: 5.0.0
     transitivePeerDependencies:
