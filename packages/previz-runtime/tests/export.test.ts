@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { singleActorMonologue } from "@previz/scene-graph/fixtures"
-import { evaluate } from "../src/evaluate.js"
-import { computeTotalFrames, frameTimeSec, iterateFrameTimes, renderFrames } from "../src/export.js"
+import { evaluate } from "../src/evaluate"
+import { computeTotalFrames, frameTimeSec, iterateFrameTimes, renderFrames } from "../src/export"
 
 describe("§6 · export 경로 — 오프라인 프레임 스테퍼는 순수한 t 이터레이터다", () => {
   it("computeTotalFrames matches ceil(totalDurationSec * fps)", () => {

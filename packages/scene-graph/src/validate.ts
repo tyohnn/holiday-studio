@@ -26,7 +26,7 @@ import {
   type SceneGraph,
   type Vec3,
   SceneGraphSchema,
-} from "./schema.js"
+} from "./schema"
 
 export type ReasonCode =
   | "structured_output_failed"

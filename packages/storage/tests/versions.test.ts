@@ -5,13 +5,13 @@ import {
   buildRevisedVersion,
   freshSessionId,
   newVersionId,
-} from "./support/fixtures.js"
+} from "./support/fixtures"
 import {
   deleteProjects,
   ensureStackReachable,
   rawClient,
   store,
-} from "./support/store.js"
+} from "./support/store"
 
 beforeAll(ensureStackReachable)
 

@@ -14,10 +14,10 @@
  * implementation's choice, not §3's.
  */
 
-import type { JointPose } from "../rig.js"
-import { STANDING_HIP_HEIGHT_RATIO } from "../rig.js"
-import { rootPositionAndYawAt } from "../root-timeline.js"
-import type { ActionFn, ActionResult } from "./types.js"
+import type { JointPose } from "../rig"
+import { STANDING_HIP_HEIGHT_RATIO } from "../rig"
+import { rootPositionAndYawAt } from "../root-timeline"
+import type { ActionFn, ActionResult } from "./types"
 
 const BREATH_FREQUENCY_HZ = 0.25
 const BREATH_AMPLITUDE_RAD = 0.02

@@ -26,15 +26,15 @@
  * `meta.sourcePrompt` — no op in `PatchOp` can target those fields.
  */
 
-import { resolveCamera } from "./camera.js"
-import { clamp, type ClampReport } from "./clamp.js"
+import { resolveCamera } from "./camera"
+import { clamp, type ClampReport } from "./clamp"
 import {
   forwardToYaw,
   rotateAroundY,
   subtract as vecSubtract,
   yawToForward,
-} from "./internal/vec3.js"
-import { resolveRefPosition } from "./internal/refs.js"
+} from "./internal/vec3"
+import { resolveRefPosition } from "./internal/refs"
 import type {
   ActorId,
   Beat,
@@ -44,8 +44,8 @@ import type {
   SceneGraph,
   Shot,
   Vec3,
-} from "./schema.js"
-import { type ReasonCode, type ValidationIssue, validate } from "./validate.js"
+} from "./schema"
+import { type ReasonCode, type ValidationIssue, validate } from "./validate"
 
 // ---------------------------------------------------------------------------
 // PatchOp

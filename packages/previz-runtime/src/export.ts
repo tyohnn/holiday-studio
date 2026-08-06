@@ -16,7 +16,7 @@
  */
 
 import type { SceneGraph } from "@previz/scene-graph"
-import { evaluate, type EvaluateOptions, type FrameState } from "./evaluate.js"
+import { evaluate, type EvaluateOptions, type FrameState } from "./evaluate"
 
 export function computeTotalFrames(totalDurationSec: number, fps: number): number {
   return Math.ceil(totalDurationSec * fps)

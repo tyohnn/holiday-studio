@@ -8,7 +8,7 @@
  * the schema agree with each other.
  */
 
-import { resolveCamera } from "../src/camera.js"
+import { resolveCamera } from "../src/camera"
 import {
   COLOR_TAGS,
   SCENE_GRAPH_VERSION,
@@ -16,7 +16,7 @@ import {
   type Prop,
   type SceneGraph,
   type Shot,
-} from "../src/schema.js"
+} from "../src/schema"
 
 const actors: Actor[] = [
   {

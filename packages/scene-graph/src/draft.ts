@@ -32,7 +32,7 @@ import {
   HexSchema,
   PropKindSchema,
   Vec3Schema,
-} from "./schema.js"
+} from "./schema"
 
 // ---------------------------------------------------------------------------
 // Shared primitives

@@ -5,23 +5,23 @@
  * package rather than in policy.
  */
 
-export { loadStorageConfigFromEnv, type StorageConfig } from "./config.js"
-export { createSupabaseServiceClient } from "./client.js"
+export { loadStorageConfigFromEnv, type StorageConfig } from "./config"
+export { createSupabaseServiceClient } from "./client"
 export {
   createProjectStore,
   createProjectStoreFromEnv,
-} from "./project-store.js"
+} from "./project-store"
 
-export { isValidSessionId, mintSessionId } from "./session.js"
+export { isValidSessionId, mintSessionId } from "./session"
 
-export { ok, err } from "./errors.js"
-export type { StorageError, StorageErrorEntity, StorageResult } from "./errors.js"
+export { ok, err } from "./errors"
+export type { StorageError, StorageErrorEntity, StorageResult } from "./errors"
 
-export type { Project, ProjectStatus, PublicProject, ShareToken } from "./rows.js"
+export type { Project, ProjectStatus, PublicProject, ShareToken } from "./rows"
 
 export type {
   CreateProjectInput,
   ProjectStore,
   ResolvedShare,
   RestoreVersionInput,
-} from "./types.js"
+} from "./types"

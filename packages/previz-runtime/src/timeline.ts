@@ -13,10 +13,10 @@
  */
 
 import type { Actor, ActorId, Beat, BeatAction, SceneGraph } from "@previz/scene-graph"
-import { ACTIONS } from "./actions/index.js"
-import { lerpJointPose, mergeJointPose, restJointPose, type JointPose } from "./rig.js"
-import { clamp01, lerpAngle, lerpVec3 } from "./internal/math.js"
-import type { RootPose } from "./root-timeline.js"
+import { ACTIONS } from "./actions/index"
+import { lerpJointPose, mergeJointPose, restJointPose, type JointPose } from "./rig"
+import { clamp01, lerpAngle, lerpVec3 } from "./internal/math"
+import type { RootPose } from "./root-timeline"
 
 /** §3: "beat 경계에서는 0.2초 크로스페이드". */
 export const CROSSFADE_SEC = 0.2

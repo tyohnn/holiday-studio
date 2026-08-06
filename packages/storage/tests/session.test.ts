@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { isValidSessionId, mintSessionId } from "../src/session.js"
+import { isValidSessionId, mintSessionId } from "../src/session"
 
 // Pure unit tests — no DB, no `beforeAll(ensureStackReachable)`. D-01.
 

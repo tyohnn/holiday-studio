@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ReasonCode } from "@previz/scene-graph"
-import { toAgentFailure } from "../src/reason-codes.js"
+import { toAgentFailure } from "../src/reason-codes"
 
 const ALL_REASON_CODES: ReasonCode[] = [
   "structured_output_failed",

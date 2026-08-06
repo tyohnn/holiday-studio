@@ -9,9 +9,9 @@
  * the `history` array passed in.
  */
 
-import type { ClampReport } from "./clamp.js"
-import type { PatchOp } from "./patch.js"
-import type { SceneGraph } from "./schema.js"
+import type { ClampReport } from "./clamp"
+import type { PatchOp } from "./patch"
+import type { SceneGraph } from "./schema"
 
 export type VersionOrigin =
   | { kind: "generate"; prompt: string }

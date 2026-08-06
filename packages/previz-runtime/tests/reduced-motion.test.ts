@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { alleyEncounter } from "@previz/scene-graph/fixtures"
-import { evaluate } from "../src/evaluate.js"
+import { evaluate } from "../src/evaluate"
 
 describe('F-PS-003 · reduced motion — 켜면 handheld 노이즈 진폭이 정확히 0이다', () => {
   // shot_3 of alley-encounter uses camera.move === "handheld".

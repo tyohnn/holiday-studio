@@ -9,7 +9,7 @@
  * face `+Z` at `rotationY = 0`.
  */
 
-import type { Camera, CameraPose, Ref, SceneGraph, Vec3 } from "./schema.js"
+import type { Camera, CameraPose, Ref, SceneGraph, Vec3 } from "./schema"
 import {
   add,
   length,
@@ -17,7 +17,7 @@ import {
   scale,
   subtract,
   yawToForward,
-} from "./internal/vec3.js"
+} from "./internal/vec3"
 
 export type CameraIntent = {
   framing: Camera["framing"]

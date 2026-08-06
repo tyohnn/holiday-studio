@@ -1,6 +1,6 @@
 /** Shared `Ref` -> `Vec3` position resolution, used by `clamp.ts` and `patch.ts`. */
 
-import type { Actor, Prop, Ref, SceneGraph, Vec3 } from "../schema.js"
+import type { Actor, Prop, Ref, SceneGraph, Vec3 } from "../schema"
 
 export function resolveRefPosition(
   ref: Ref,

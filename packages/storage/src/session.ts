@@ -11,7 +11,7 @@
  * expose `crypto.getRandomValues`.
  */
 
-import { mintOpaqueToken } from "./internal/opaque-token.js"
+import { mintOpaqueToken } from "./internal/opaque-token"
 
 const SESSION_ID_BYTES = 24 // 192 bits, matching the shares.token entropy (supabase/migrations).
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/

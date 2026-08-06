@@ -27,7 +27,7 @@
 
 import { describe, expect, it } from "vitest"
 import { validate } from "@previz/scene-graph"
-import { planScene, type PlanSceneResult } from "../src/plan-scene.js"
+import { planScene, type PlanSceneResult } from "../src/plan-scene"
 
 function readEnvVar(name: string): string | undefined {
   const runtime = globalThis as { process?: { env?: Record<string, string | undefined> } }

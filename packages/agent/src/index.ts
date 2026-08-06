@@ -6,28 +6,28 @@
  * `revise-scene.ts` for the full pipelines.
  */
 
-export { planScene, planSceneTool } from "./plan-scene.js"
+export { planScene, planSceneTool } from "./plan-scene"
 export type {
   PlanSceneInput,
   PlanSceneResult,
   PlanSceneSuccess,
   PlanSceneFailure,
-} from "./plan-scene.js"
+} from "./plan-scene"
 
-export { reviseScene, reviseSceneTool } from "./revise-scene.js"
+export { reviseScene, reviseSceneTool } from "./revise-scene"
 export type {
   ReviseSceneInput,
   ReviseSceneResult,
   ReviseSceneSuccess,
   ReviseSceneFailure,
-} from "./revise-scene.js"
+} from "./revise-scene"
 
-export { toAgentFailure } from "./reason-codes.js"
-export type { AgentFailure } from "./reason-codes.js"
+export { toAgentFailure } from "./reason-codes"
+export type { AgentFailure } from "./reason-codes"
 
-export { PatchOpSchema, ReviseSceneOutputSchema } from "./patch-schema.js"
-export type { PatchOpInput, ReviseSceneOutput } from "./patch-schema.js"
+export { PatchOpSchema, ReviseSceneOutputSchema } from "./patch-schema"
+export type { PatchOpInput, ReviseSceneOutput } from "./patch-schema"
 
-export { DEFAULT_MODEL_ID, resolveModelId, getDefaultModel } from "./model.js"
+export { DEFAULT_MODEL_ID, resolveModelId, getDefaultModel } from "./model"
 
-export { PLAN_SCENE_SYSTEM_PROMPT, REVISE_SCENE_SYSTEM_PROMPT } from "./prompts.js"
+export { PLAN_SCENE_SYSTEM_PROMPT, REVISE_SCENE_SYSTEM_PROMPT } from "./prompts"

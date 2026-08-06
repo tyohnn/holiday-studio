@@ -7,8 +7,11 @@
  * `@previz/previz-runtime/react` for the R3F bindings.
  */
 
-export { evaluate } from "./evaluate.js"
-export type { ActorFrame, EvaluateOptions, FrameState } from "./evaluate.js"
+export { shotIndexAtTime, shotLocalTime, totalDurationFromShots } from "./shot-lookup"
+export type { ShotRange } from "./shot-lookup"
+
+export { evaluate } from "./evaluate"
+export type { ActorFrame, EvaluateOptions, FrameState } from "./evaluate"
 
 export {
   computeRigDimensions,
@@ -20,25 +23,25 @@ export {
   SIT_HIP_HEIGHT_RATIO,
   ACTOR_LOOK_HEIGHT_RATIO,
   REST_ELBOW_BEND_RAD,
-} from "./rig.js"
-export type { JointPose, LegPose, LimbPose, RigDimensions } from "./rig.js"
+} from "./rig"
+export type { JointPose, LegPose, LimbPose, RigDimensions } from "./rig"
 
-export { ACTIONS, idle, walk, lookAt, point, sit } from "./actions/index.js"
-export type { ActionFn, ActionResult } from "./actions/index.js"
+export { ACTIONS, idle, walk, lookAt, point, sit } from "./actions/index"
+export type { ActionFn, ActionResult } from "./actions/index"
 
-export { evaluateCamera, createHandheldNoise } from "./camera.js"
-export type { CameraFrame } from "./camera.js"
+export { evaluateCamera, createHandheldNoise } from "./camera"
+export type { CameraFrame } from "./camera"
 
-export { rootPositionAndYawAt, resolveRefPosition, DEFAULT_WALK_SPEED_MPS } from "./root-timeline.js"
-export type { RootPose } from "./root-timeline.js"
+export { rootPositionAndYawAt, resolveRefPosition, DEFAULT_WALK_SPEED_MPS } from "./root-timeline"
+export type { RootPose } from "./root-timeline"
 
-export { evaluateActorFrame, CROSSFADE_SEC } from "./timeline.js"
-export type { Action } from "./timeline.js"
+export { evaluateActorFrame, CROSSFADE_SEC } from "./timeline"
+export type { Action } from "./timeline"
 
 export {
   computeTotalFrames,
   frameTimeSec,
   iterateFrameTimes,
   renderFrames,
-} from "./export.js"
-export type { RenderFrameCallback, RenderFramesOptions } from "./export.js"
+} from "./export"
+export type { RenderFrameCallback, RenderFramesOptions } from "./export"

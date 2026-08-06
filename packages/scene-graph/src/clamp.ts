@@ -23,8 +23,8 @@
  * array position until at most 2 remain).
  */
 
-import type { Beat, Prop, Ref, SceneGraph, Shot, Vec3 } from "./schema.js"
-import { resolveRefPosition } from "./internal/refs.js"
+import type { Beat, Prop, Ref, SceneGraph, Shot, Vec3 } from "./schema"
+import { resolveRefPosition } from "./internal/refs"
 
 export type ClampRule =
   | "shots_merged"

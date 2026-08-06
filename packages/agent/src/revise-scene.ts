@@ -24,10 +24,10 @@ import {
   type PatchOp,
   type SceneGraph,
 } from "@previz/scene-graph"
-import { ReviseSceneOutputSchema } from "./patch-schema.js"
-import { getDefaultModel } from "./model.js"
-import { toAgentFailure, type AgentFailure } from "./reason-codes.js"
-import { REVISE_SCENE_SYSTEM_PROMPT } from "./prompts.js"
+import { ReviseSceneOutputSchema } from "./patch-schema"
+import { getDefaultModel } from "./model"
+import { toAgentFailure, type AgentFailure } from "./reason-codes"
+import { REVISE_SCENE_SYSTEM_PROMPT } from "./prompts"
 
 export type ReviseSceneInput = {
   /** The current, already-valid scene graph. */

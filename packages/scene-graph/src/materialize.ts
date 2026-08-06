@@ -50,7 +50,7 @@
  *     underspecified corner of 04-agent.md §1.
  */
 
-import { clamp, type ClampReport } from "./clamp.js"
+import { clamp, type ClampReport } from "./clamp"
 import type {
   DraftActor,
   DraftActorRef,
@@ -62,8 +62,8 @@ import type {
   DraftShot,
   DraftTimeOfDay,
   SceneDraft,
-} from "./draft.js"
-import { resolveCamera } from "./camera.js"
+} from "./draft"
+import { resolveCamera } from "./camera"
 import {
   COLOR_TAGS,
   SCENE_GRAPH_VERSION,
@@ -79,8 +79,8 @@ import {
   type Ref,
   type SceneGraph,
   type Shot,
-} from "./schema.js"
-import { type ReasonCode, type ValidationIssue, validate } from "./validate.js"
+} from "./schema"
+import { type ReasonCode, type ValidationIssue, validate } from "./validate"
 
 export type MaterializeParams = {
   /** Graph snapshot id (§2). Caller-supplied — see file header. */

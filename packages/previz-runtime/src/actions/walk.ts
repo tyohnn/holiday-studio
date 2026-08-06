@@ -12,11 +12,11 @@
  * taken literally as written: strideFrequencyHz = speedMps / 0.75.
  */
 
-import { STANDING_HIP_HEIGHT_RATIO } from "../rig.js"
-import { rootPositionAndYawAt, DEFAULT_WALK_SPEED_MPS } from "../root-timeline.js"
-import { distance } from "../internal/vec3.js"
-import { idleJoints } from "./idle.js"
-import type { ActionFn, ActionResult } from "./types.js"
+import { STANDING_HIP_HEIGHT_RATIO } from "../rig"
+import { rootPositionAndYawAt, DEFAULT_WALK_SPEED_MPS } from "../root-timeline"
+import { distance } from "../internal/vec3"
+import { idleJoints } from "./idle"
+import type { ActionFn, ActionResult } from "./types"
 
 const STRIDE_LENGTH_M = 0.75
 const LEG_SWING_AMPLITUDE_RAD = 0.5

@@ -3,12 +3,12 @@
  * elbow → 0. 0→피크 40%, 유지 40%, 복귀 20%. look_at도 암묵 적용."
  */
 
-import { ACTOR_LOOK_HEIGHT_RATIO, REST_ELBOW_BEND_RAD, type LimbPose } from "../rig.js"
-import { applyEasing, clamp, degToRad, normalizeAngle } from "../internal/math.js"
-import { subtract } from "../internal/vec3.js"
-import { rootPositionAndYawAt, resolveRefPosition } from "../root-timeline.js"
-import { headJointsTowards } from "./gaze.js"
-import type { ActionFn, ActionResult } from "./types.js"
+import { ACTOR_LOOK_HEIGHT_RATIO, REST_ELBOW_BEND_RAD, type LimbPose } from "../rig"
+import { applyEasing, clamp, degToRad, normalizeAngle } from "../internal/math"
+import { subtract } from "../internal/vec3"
+import { rootPositionAndYawAt, resolveRefPosition } from "../root-timeline"
+import { headJointsTowards } from "./gaze"
+import type { ActionFn, ActionResult } from "./types"
 import type { Vec3 } from "@previz/scene-graph"
 
 const PEAK_END_T = 0.4

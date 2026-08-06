@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { alleyEncounter, maxBounds } from "@previz/scene-graph/fixtures"
-import { evaluate } from "../src/evaluate.js"
+import { evaluate } from "../src/evaluate"
 
 const EPSILON = 1e-6
 

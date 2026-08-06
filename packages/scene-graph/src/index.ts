@@ -29,7 +29,7 @@ export {
   BeatSchema,
   ShotSchema,
   SceneGraphSchema,
-} from "./schema.js"
+} from "./schema"
 export type {
   Vec3,
   Hex,
@@ -47,32 +47,32 @@ export type {
   Beat,
   Shot,
   SceneGraph,
-} from "./schema.js"
+} from "./schema"
 
-export { validate } from "./validate.js"
+export { validate } from "./validate"
 export type {
   ReasonCode,
   InvariantId,
   ValidationIssue,
   ValidationResult,
-} from "./validate.js"
+} from "./validate"
 
-export { clamp } from "./clamp.js"
-export type { ClampRule, ClampReport, ClampResult } from "./clamp.js"
+export { clamp } from "./clamp"
+export type { ClampRule, ClampReport, ClampResult } from "./clamp"
 
-export { resolveCamera } from "./camera.js"
-export type { CameraIntent } from "./camera.js"
+export { resolveCamera } from "./camera"
+export type { CameraIntent } from "./camera"
 
-export { applyPatch } from "./patch.js"
+export { applyPatch } from "./patch"
 export type {
   PatchOp,
   PatchResult,
   NudgeCameraAxis,
   NudgeActorDirection,
-} from "./patch.js"
+} from "./patch"
 
-export { createVersion, restoreForward } from "./version.js"
-export type { Version, VersionOrigin, RestoreResult } from "./version.js"
+export { createVersion, restoreForward } from "./version"
+export type { Version, VersionOrigin, RestoreResult } from "./version"
 
 export {
   GroundVec2Schema,
@@ -89,7 +89,7 @@ export {
   DraftBeatSchema,
   DraftShotSchema,
   SceneDraftSchema,
-} from "./draft.js"
+} from "./draft"
 export type {
   GroundVec2,
   DraftActorRef,
@@ -105,7 +105,7 @@ export type {
   DraftBeat,
   DraftShot,
   SceneDraft,
-} from "./draft.js"
+} from "./draft"
 
-export { materialize } from "./materialize.js"
-export type { MaterializeParams, MaterializeResult } from "./materialize.js"
+export { materialize } from "./materialize"
+export type { MaterializeParams, MaterializeResult } from "./materialize"

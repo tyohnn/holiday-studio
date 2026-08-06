@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
-import { buildGeneratedVersion, freshSessionId } from "./support/fixtures.js"
-import { deleteProjects, ensureStackReachable, store } from "./support/store.js"
+import { buildGeneratedVersion, freshSessionId } from "./support/fixtures"
+import { deleteProjects, ensureStackReachable, store } from "./support/store"
 
 beforeAll(ensureStackReachable)
 

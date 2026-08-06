@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import type { SceneDraft } from "../src/draft.js"
-import { materialize } from "../src/materialize.js"
-import { validate } from "../src/validate.js"
-import { resolveCamera } from "../src/camera.js"
+import type { SceneDraft } from "../src/draft"
+import { materialize } from "../src/materialize"
+import { validate } from "../src/validate"
+import { resolveCamera } from "../src/camera"
 
 const CALL_PARAMS = { id: "graph-1", sourcePrompt: "test prompt" }
 

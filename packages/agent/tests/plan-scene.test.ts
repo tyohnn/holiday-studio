@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { validate, type SceneDraft } from "@previz/scene-graph"
-import { planScene } from "../src/plan-scene.js"
-import { createJsonStreamModel } from "./support/mock-model.js"
+import { planScene } from "../src/plan-scene"
+import { createJsonStreamModel } from "./support/mock-model"
 
 function baseDraft(overrides: Partial<SceneDraft> = {}): SceneDraft {
   return {

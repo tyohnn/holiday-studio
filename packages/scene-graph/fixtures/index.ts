@@ -1,3 +1,3 @@
-export { alleyEncounter } from "./alley-encounter.js"
-export { singleActorMonologue } from "./single-actor-monologue.js"
-export { maxBounds } from "./max-bounds.js"
+export { alleyEncounter } from "./alley-encounter"
+export { singleActorMonologue } from "./single-actor-monologue"
+export { maxBounds } from "./max-bounds"

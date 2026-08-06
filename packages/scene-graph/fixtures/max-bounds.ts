@@ -12,7 +12,7 @@
  *   - shot_3's camera.start/end.fovDeg = 75 (§2 upper bound, not one of the 12)
  */
 
-import { resolveCamera } from "../src/camera.js"
+import { resolveCamera } from "../src/camera"
 import {
   COLOR_TAGS,
   SCENE_GRAPH_VERSION,
@@ -20,7 +20,7 @@ import {
   type Prop,
   type SceneGraph,
   type Shot,
-} from "../src/schema.js"
+} from "../src/schema"
 
 const actors: Actor[] = [
   {

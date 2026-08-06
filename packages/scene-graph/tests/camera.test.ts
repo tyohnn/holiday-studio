@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { alleyEncounter } from "../fixtures/index.js"
-import { resolveCamera, type CameraIntent } from "../src/camera.js"
+import { alleyEncounter } from "../fixtures/index"
+import { resolveCamera, type CameraIntent } from "../src/camera"
 
 describe("resolveCamera", () => {
   const intents: CameraIntent[] = [

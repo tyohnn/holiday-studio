@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { alleyEncounter, maxBounds, singleActorMonologue } from "@previz/scene-graph/fixtures"
 import type { SceneGraph } from "@previz/scene-graph"
-import { evaluate } from "../src/evaluate.js"
+import { evaluate } from "../src/evaluate"
 
 const FIXTURES: Array<{ name: string; graph: SceneGraph }> = [
   { name: "alley-encounter", graph: alleyEncounter },

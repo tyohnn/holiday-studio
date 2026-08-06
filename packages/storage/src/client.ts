@@ -1,8 +1,8 @@
-import "./server-only-guard.js"
+import "./server-only-guard"
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
-import type { StorageConfig } from "./config.js"
+import type { StorageConfig } from "./config"
 
 /**
  * Builds the service-role Supabase client `@previz/storage` uses for every

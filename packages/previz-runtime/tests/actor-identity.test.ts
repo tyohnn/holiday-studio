@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { alleyEncounter, singleActorMonologue } from "@previz/scene-graph/fixtures"
-import { evaluate } from "../src/evaluate.js"
+import { evaluate } from "../src/evaluate"
 
 describe("F-PS-006 · actor id는 FrameState 전체에서 안정적인 키다", () => {
   it("F-PS-006 · FrameState.actors is keyed by exactly the graph's actor ids at every t", () => {

@@ -11,8 +11,8 @@
  */
 
 import type { Actor, Beat, SceneGraph } from "@previz/scene-graph"
-import type { JointPose } from "../rig.js"
-import type { RootPose } from "../root-timeline.js"
+import type { JointPose } from "../rig"
+import type { RootPose } from "../root-timeline"
 
 export type ActionResult = {
   joints: Partial<JointPose>

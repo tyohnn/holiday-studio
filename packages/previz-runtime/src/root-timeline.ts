@@ -15,9 +15,9 @@
  */
 
 import type { ActorId, Beat, Ref, SceneGraph, Vec3 } from "@previz/scene-graph"
-import { ACTOR_LOOK_HEIGHT_RATIO } from "./rig.js"
-import { clamp01, lerpVec3 } from "./internal/math.js"
-import { distance, worldYawTo } from "./internal/vec3.js"
+import { ACTOR_LOOK_HEIGHT_RATIO } from "./rig"
+import { clamp01, lerpVec3 } from "./internal/math"
+import { distance, worldYawTo } from "./internal/vec3"
 
 /** No walk formula in §3 gives a default speed when `speedMps` is omitted (it's `.optional()` in the schema); 1.0 m/s is a plain human walking pace. */
 export const DEFAULT_WALK_SPEED_MPS = 1.0

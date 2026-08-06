@@ -1,4 +1,4 @@
-import "./server-only-guard.js"
+import "./server-only-guard"
 
 /**
  * Config the Supabase service-role client needs (D-06). Read once by the

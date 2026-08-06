@@ -34,9 +34,9 @@ import {
   type ClampReport,
   type ValidationIssue,
 } from "@previz/scene-graph"
-import { getDefaultModel } from "./model.js"
-import { toAgentFailure, type AgentFailure } from "./reason-codes.js"
-import { PLAN_SCENE_SYSTEM_PROMPT } from "./prompts.js"
+import { getDefaultModel } from "./model"
+import { toAgentFailure, type AgentFailure } from "./reason-codes"
+import { PLAN_SCENE_SYSTEM_PROMPT } from "./prompts"
 
 export type PlanSceneInput = {
   /** The user's raw scene prompt (Korean or English, D-07). */

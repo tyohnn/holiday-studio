@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { PatchOp } from "@previz/scene-graph"
-import { PatchOpSchema, ReviseSceneOutputSchema } from "../src/patch-schema.js"
+import { PatchOpSchema, ReviseSceneOutputSchema } from "../src/patch-schema"
 
 /** One representative instance of every `PatchOp` variant (01-scene-graph.md §4). */
 const SAMPLE_OPS: PatchOp[] = [

@@ -6,9 +6,9 @@
  */
 
 import type { Vec3 } from "@previz/scene-graph"
-import { ACTOR_LOOK_HEIGHT_RATIO, type JointPose } from "../rig.js"
-import { degToRad, lerp, normalizeAngle } from "../internal/math.js"
-import { subtract } from "../internal/vec3.js"
+import { ACTOR_LOOK_HEIGHT_RATIO, type JointPose } from "../rig"
+import { degToRad, lerp, normalizeAngle } from "../internal/math"
+import { subtract } from "../internal/vec3"
 
 /** §3: "headYaw가 ±70°를 넘으면 초과분을 spineYaw로 넘긴다." */
 export const HEAD_YAW_LIMIT_RAD = degToRad(70)

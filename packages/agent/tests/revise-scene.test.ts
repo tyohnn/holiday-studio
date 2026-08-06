@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { materialize, type SceneDraft, type SceneGraph } from "@previz/scene-graph"
-import { reviseScene } from "../src/revise-scene.js"
-import { createJsonStreamModel } from "./support/mock-model.js"
+import { reviseScene } from "../src/revise-scene"
+import { createJsonStreamModel } from "./support/mock-model"
 
 function baseDraft(): SceneDraft {
   return {

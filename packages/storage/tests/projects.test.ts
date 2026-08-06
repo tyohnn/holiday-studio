@@ -1,12 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
-import { freshSessionId } from "./support/fixtures.js"
+import { freshSessionId } from "./support/fixtures"
 import {
   deleteProjects,
   ensureStackReachable,
   rawClient,
   store,
-} from "./support/store.js"
+} from "./support/store"
 
 beforeAll(ensureStackReachable)
 

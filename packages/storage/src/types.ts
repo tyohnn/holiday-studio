@@ -1,7 +1,7 @@
 import type { Version } from "@previz/scene-graph"
 
-import type { StorageResult } from "./errors.js"
-import type { Project, ProjectStatus, PublicProject, ShareToken } from "./rows.js"
+import type { StorageResult } from "./errors"
+import type { Project, ProjectStatus, PublicProject, ShareToken } from "./rows"
 
 export type { Project, ProjectStatus, PublicProject, ShareToken }
 

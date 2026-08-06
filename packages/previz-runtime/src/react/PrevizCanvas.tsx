@@ -16,10 +16,10 @@ import { useLayoutEffect, useMemo, type CSSProperties } from "react"
 import { Canvas, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import type { SceneGraph } from "@previz/scene-graph"
-import { evaluate } from "../evaluate.js"
-import type { CameraFrame } from "../camera.js"
-import { ActorRig } from "./ActorRig.js"
-import { PropMesh } from "./PropMesh.js"
+import { evaluate } from "../evaluate"
+import type { CameraFrame } from "../camera"
+import { ActorRig } from "./ActorRig"
+import { PropMesh } from "./PropMesh"
 
 const ASPECT_W = 9
 const ASPECT_H = 16

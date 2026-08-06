@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { alleyEncounter, singleActorMonologue } from "../fixtures/index.js"
-import { createVersion, restoreForward, type Version } from "../src/version.js"
+import { alleyEncounter, singleActorMonologue } from "../fixtures/index"
+import { createVersion, restoreForward, type Version } from "../src/version"
 
 describe("createVersion", () => {
   it("01-scene-graph §5 · starts at seq 1 for a project with no history", () => {

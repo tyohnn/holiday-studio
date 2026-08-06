@@ -7,10 +7,10 @@
  * targets fall back to the plain `0.26h` height.
  */
 
-import { applyEasing, clamp01, degToRad } from "../internal/math.js"
-import { STANDING_HIP_HEIGHT_RATIO, SIT_HIP_HEIGHT_RATIO } from "../rig.js"
-import { rootPositionAndYawAt } from "../root-timeline.js"
-import type { ActionFn, ActionResult } from "./types.js"
+import { applyEasing, clamp01, degToRad } from "../internal/math"
+import { STANDING_HIP_HEIGHT_RATIO, SIT_HIP_HEIGHT_RATIO } from "../rig"
+import { rootPositionAndYawAt } from "../root-timeline"
+import type { ActionFn, ActionResult } from "./types"
 
 const ENTRY_FRACTION = 0.3
 const SIT_LEG_HIP_RAD = degToRad(-90)

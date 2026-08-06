@@ -5,10 +5,10 @@
  * "hold" phase like `point` has.
  */
 
-import { applyEasing } from "../internal/math.js"
-import { rootPositionAndYawAt, resolveRefPosition } from "../root-timeline.js"
-import { headJointsTowards } from "./gaze.js"
-import type { ActionFn, ActionResult } from "./types.js"
+import { applyEasing } from "../internal/math"
+import { rootPositionAndYawAt, resolveRefPosition } from "../root-timeline"
+import { headJointsTowards } from "./gaze"
+import type { ActionFn, ActionResult } from "./types"
 
 export const lookAt: ActionFn = (beat, localT01, actor, graph): ActionResult => {
   if (beat.params.action !== "look_at") {

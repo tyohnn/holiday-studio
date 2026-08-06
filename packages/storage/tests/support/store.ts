@@ -11,8 +11,8 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
-import { createProjectStore } from "../../src/project-store.js"
-import type { ProjectStore } from "../../src/types.js"
+import { createProjectStore } from "../../src/project-store"
+import type { ProjectStore } from "../../src/types"
 
 function requireTestEnvVar(name: "SUPABASE_URL" | "SUPABASE_SERVICE_ROLE_KEY"): string {
   const value = process.env[name]

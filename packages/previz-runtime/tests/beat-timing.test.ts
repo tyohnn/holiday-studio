@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { alleyEncounter, singleActorMonologue } from "@previz/scene-graph/fixtures"
-import { evaluate } from "../src/evaluate.js"
-import { CROSSFADE_SEC } from "../src/timeline.js"
+import { evaluate } from "../src/evaluate"
+import { CROSSFADE_SEC } from "../src/timeline"
 
 describe("F-PS-003 · beat 타이밍 — beat 시작/끝에서 activeAction이 그래프와 일치한다", () => {
   it("F-PS-003 · alley-encounter actor_a: beat_1 (walk) is active at its startSec and stays active through its end", () => {

@@ -23,8 +23,8 @@
 import { useMemo } from "react"
 import { Billboard, Text } from "@react-three/drei"
 import type { Actor } from "@previz/scene-graph"
-import { computeRigDimensions, type RigDimensions } from "../rig.js"
-import type { ActorFrame } from "../evaluate.js"
+import { computeRigDimensions, type RigDimensions } from "../rig"
+import type { ActorFrame } from "../evaluate"
 
 export type ActorRigProps = { actor: Actor; frame: ActorFrame }
 

@@ -6,9 +6,9 @@
  */
 
 import type { CameraPose, Shot, Vec3 } from "@previz/scene-graph"
-import { applyEasing, clamp01, lerp, lerpAngle, lerpVec3 } from "./internal/math.js"
-import { hashStringToSeed, mulberry32 } from "./internal/prng.js"
-import { add, length, subtract } from "./internal/vec3.js"
+import { applyEasing, clamp01, lerp, lerpAngle, lerpVec3 } from "./internal/math"
+import { hashStringToSeed, mulberry32 } from "./internal/prng"
+import { add, length, subtract } from "./internal/vec3"
 
 export type CameraFrame = { position: Vec3; lookAt: Vec3; fovDeg: number }
 

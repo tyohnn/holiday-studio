@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { clamp } from "../src/clamp.js"
+import { clamp } from "../src/clamp"
 import type {
   Actor,
   Beat,
@@ -9,7 +9,7 @@ import type {
   Prop,
   SceneGraph,
   Shot,
-} from "../src/schema.js"
+} from "../src/schema"
 
 const meta: Meta = {
   title: "clamp test",

@@ -1,4 +1,4 @@
-import "./server-only-guard.js"
+import "./server-only-guard"
 
 /**
  * `ProjectStore` implementation (D-06). Ownership is enforced *here*, not
@@ -17,17 +17,17 @@ import "./server-only-guard.js"
 import { restoreForward, type Version } from "@previz/scene-graph"
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js"
 
-import { createSupabaseServiceClient } from "./client.js"
-import { loadStorageConfigFromEnv } from "./config.js"
-import { err, ok, type StorageResult } from "./errors.js"
-import { mintOpaqueToken } from "./internal/opaque-token.js"
+import { createSupabaseServiceClient } from "./client"
+import { loadStorageConfigFromEnv } from "./config"
+import { err, ok, type StorageResult } from "./errors"
+import { mintOpaqueToken } from "./internal/opaque-token"
 import {
   parsePublicProjectRow,
   parseProjectRow,
   parseShareRow,
   parseVersionRow,
   type Project,
-} from "./rows.js"
+} from "./rows"
 import type {
   CreateProjectInput,
   ProjectStore,
@@ -35,7 +35,7 @@ import type {
   ResolvedShare,
   RestoreVersionInput,
   ShareToken,
-} from "./types.js"
+} from "./types"
 
 const PROJECTS_TABLE = "projects"
 const SCENE_VERSIONS_TABLE = "scene_versions"

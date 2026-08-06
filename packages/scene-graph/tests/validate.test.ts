@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { alleyEncounter } from "../fixtures/index.js"
-import type { InvariantId, ReasonCode } from "../src/validate.js"
-import { validate } from "../src/validate.js"
-import type { SceneGraph } from "../src/schema.js"
+import { alleyEncounter } from "../fixtures/index"
+import type { InvariantId, ReasonCode } from "../src/validate"
+import { validate } from "../src/validate"
+import type { SceneGraph } from "../src/schema"
 
 function base(): SceneGraph {
   return structuredClone(alleyEncounter)

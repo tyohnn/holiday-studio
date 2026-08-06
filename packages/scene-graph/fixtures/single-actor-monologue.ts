@@ -3,14 +3,14 @@
  * 1 shot, static camera, no props, duration at the 5s lower bound (I-2).
  */
 
-import { resolveCamera } from "../src/camera.js"
+import { resolveCamera } from "../src/camera"
 import {
   COLOR_TAGS,
   SCENE_GRAPH_VERSION,
   type Actor,
   type SceneGraph,
   type Shot,
-} from "../src/schema.js"
+} from "../src/schema"
 
 const actors: Actor[] = [
   {

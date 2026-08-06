@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { alleyEncounter } from "../fixtures/index.js"
-import { applyPatch, type PatchOp } from "../src/patch.js"
-import type { SceneGraph } from "../src/schema.js"
+import { alleyEncounter } from "../fixtures/index"
+import { applyPatch, type PatchOp } from "../src/patch"
+import type { SceneGraph } from "../src/schema"
 
 function base(): SceneGraph {
   return structuredClone(alleyEncounter)

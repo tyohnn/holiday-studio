@@ -3,9 +3,9 @@ import {
   alleyEncounter,
   maxBounds,
   singleActorMonologue,
-} from "../fixtures/index.js"
-import { SceneGraphSchema } from "../src/schema.js"
-import { validate } from "../src/validate.js"
+} from "../fixtures/index"
+import { SceneGraphSchema } from "../src/schema"
+import { validate } from "../src/validate"
 
 describe("fixtures", () => {
   const fixtures = {

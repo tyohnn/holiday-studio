@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { SceneDraftSchema } from "../src/draft.js"
+import { SceneDraftSchema } from "../src/draft"
 
 function minimalDraft() {
   return {

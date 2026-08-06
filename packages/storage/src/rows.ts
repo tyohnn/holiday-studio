@@ -24,7 +24,7 @@ import { validate as validateSceneGraph } from "@previz/scene-graph"
 import type { ClampReport, Version, VersionOrigin } from "@previz/scene-graph"
 import { z } from "zod"
 
-import { err, ok, type StorageResult } from "./errors.js"
+import { err, ok, type StorageResult } from "./errors"
 
 // ---------------------------------------------------------------------------
 // projects
