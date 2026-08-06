@@ -63,6 +63,7 @@ React 컴포넌트는 `evaluate`의 **소비자**일 뿐이다. R3F 없이도 `e
 type JointPose = {
   hipY: number;          // 지면 기준 골반 높이
   spinePitch: number;    // 상체 앞뒤 기울기 (rad)
+  spineYaw: number;      // 상체 좌우 회전 — headYaw 초과분을 받는다 (§3 look_at)
   headYaw: number; headPitch: number;
   armL: { shoulderPitch: number; shoulderYaw: number; elbow: number };
   armR: { shoulderPitch: number; shoulderYaw: number; elbow: number };
@@ -82,12 +83,16 @@ type JointPose = {
 | action | 정의 |
 | --- | --- |
 | `idle` | 호흡: `spinePitch = 0.02·sin(2π·localT·0.25·D)`. 무게중심 좌우 미세 이동. 루트 이동 없음. |
-| `walk` | `start → params.to` 선형 보간. 보폭 주기 = `speedMps / 0.75`m. 다리 각도 = `0.5·sin(2π·phase)`, 팔은 역위상. 진행 방향으로 `rotationY` 정렬. 도착 후 잔여 시간은 `idle`. |
+| `walk` | `출발점 → params.to` 선형 보간. 보폭 **주파수**(Hz) = `speedMps / 0.75`. 다리 각도 = `0.5·sin(2π·phase)`, 팔은 역위상. 진행 방향으로 `rotationY` 정렬. 도착 후 잔여 시간은 `idle`. `speedMps` 기본값 1.0. |
 | `look_at` | 타깃 월드 좌표로 `headYaw`/`headPitch`를 `ease_in_out`으로 회전. `headYaw`가 ±70°를 넘으면 초과분을 `spineYaw`로 넘긴다. |
 | `point` | 타깃 쪽 팔의 `shoulderPitch/Yaw`를 타깃 방향으로 올리고 `elbow → 0`. 0→피크 40%, 유지 40%, 복귀 20%. `look_at`도 암묵 적용. |
 | `sit` | `hipY`를 앉은 높이(0.26h 또는 `params.target` 소품 상단)로 내리고 `legHip ≈ -90°`, `knee ≈ 90°`. 진입 30%는 보간. |
 
 **합성 규칙** — 한 배우의 beat는 시간상 겹치지 않는다 (I-8). beat 경계에서는 **0.2초 크로스페이드**로 `JointPose`를 보간해 튀는 것을 막는다. 크로스페이드도 `t`의 함수이므로 결정론이 유지된다. beat가 없는 구간은 `idle`.
+
+**`walk`의 출발점은 `actor.start`가 아니다.** 두 번째 `walk` beat의 출발점은 앞선 walk가 데려다 놓은 위치다. 따라서 루트 위치는 `t` 이전의 모든 walk beat를 순서대로 누적해 계산한다 — 이것도 `t`의 순수 함수이며 프레임 누적이 아니다. `actor.start`를 무조건 출발점으로 쓰면 두 번 걷는 순간 배우가 순간이동한다.
+
+**소품 앵커는 바닥 기준이다.** `prop.position`은 중심이 아니라 지면 접점으로 해석한다. 중심으로 잡으면 높이 3m 가로등이 절반 묻힌다.
 
 ---
 

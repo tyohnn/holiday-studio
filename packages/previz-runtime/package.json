@@ -1,0 +1,37 @@
+{
+  "name": "@previz/previz-runtime",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "lint": "eslint",
+    "format": "prettier --write \"**/*.{ts,tsx}\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@previz/scene-graph": "workspace:*"
+  },
+  "peerDependencies": {
+    "@react-three/fiber": "^9.7.0",
+    "react": "^19",
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@react-three/drei": "^10.7.8",
+    "@react-three/fiber": "^9.7.0",
+    "@types/react": "^19",
+    "@types/three": "^0.185.4",
+    "@workspace/eslint-config": "workspace:*",
+    "@workspace/typescript-config": "workspace:*",
+    "eslint": "^9",
+    "react": "19.2.4",
+    "three": "^0.185.1",
+    "typescript": "^5",
+    "vitest": "^3.2.4"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react/index.ts"
+  }
+}

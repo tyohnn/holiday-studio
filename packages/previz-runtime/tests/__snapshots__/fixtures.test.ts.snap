@@ -1,0 +1,1271 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · alley-encounter @ t=0.5×duration (4.5s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0.75,
+      "activeAction": "walk",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": -0.20572483830236565,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0.20572483830236565,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.7424999999999999,
+        "legL": {
+          "hip": 0.2938926261462367,
+          "knee": 0.176335575687742,
+        },
+        "legR": {
+          "hip": -0.2938926261462367,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -0.75,
+          0,
+          -0.25,
+        ],
+        "rotationY": 0.7853981633974483,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 0.5,
+      "activeAction": "look_at",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": -0.01706966474227193,
+        "headYaw": 0.3027723318024851,
+        "hipY": 0.81,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          1.5,
+          0,
+          3,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 45,
+    "lookAt": [
+      1.5,
+      1.62,
+      3,
+    ],
+    "position": [
+      1.5000000000000004,
+      1.6,
+      0,
+    ],
+  },
+  "shotIndex": 1,
+  "shotLocalT": 1.5,
+  "t": 4.5,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · alley-encounter @ t=0.25×duration (2.25s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0.75,
+      "activeAction": "walk",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 2.5717582782094415e-16,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": -2.5717582782094415e-16,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.7424999999999999,
+        "legL": {
+          "hip": -3.6739403974420594e-16,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 3.6739403974420594e-16,
+          "knee": 2.2043642384652356e-16,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -1.5,
+          0,
+          -1.75,
+        ],
+        "rotationY": 0,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 0.75,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.8149039264020163,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": -0.007653668647301793,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          1.5,
+          0,
+          3,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 60,
+    "lookAt": [
+      -1.5,
+      1.4849999999999999,
+      -4,
+    ],
+    "position": [
+      -1.5,
+      1.6059374999999998,
+      -0.625,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 2.25,
+  "t": 2.25,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · alley-encounter @ t=0.75×duration (6.75s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0.5,
+      "activeAction": "point",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0,
+          "shoulderPitch": -0.4012654854821967,
+          "shoulderYaw": 0.7853981633974483,
+        },
+        "headPitch": -0.4012654854821967,
+        "headYaw": 0.7853981633974483,
+        "hipY": 0.7424999999999999,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -0.5,
+          0,
+          0,
+        ],
+        "rotationY": 0.7853981633974483,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 0.25,
+      "activeAction": "look_at",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": -0.004678097611320822,
+        "headYaw": 0.07350032544344587,
+        "hipY": 0.81,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          1.5,
+          0,
+          3,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 32,
+    "lookAt": [
+      -1.5317886032903367,
+      1.485770864236448,
+      -3.978706761761118,
+    ],
+    "position": [
+      -1.503444842550357,
+      1.503807441152368,
+      -2.79851742876899,
+    ],
+  },
+  "shotIndex": 2,
+  "shotLocalT": 0.75,
+  "t": 6.75,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · alley-encounter @ t=0×duration (0s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0,
+      "activeAction": "walk",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": -0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.7424999999999999,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": -0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -1.5,
+          0,
+          -4,
+        ],
+        "rotationY": 0,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 0,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.81,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          1.5,
+          0,
+          3,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 60,
+    "lookAt": [
+      -1.5,
+      1.4849999999999999,
+      -4,
+    ],
+    "position": [
+      -1.5,
+      1.7,
+      2,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 0,
+  "t": 0,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · alley-encounter @ t=1×duration (9s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 1,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.7471193976625564,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0.014142135623730952,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -0.5,
+          0,
+          0,
+        ],
+        "rotationY": 0.7853981633974483,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 1,
+      "activeAction": "look_at",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": -0.03742478089056658,
+        "headYaw": 0.588002603547567,
+        "hipY": 0.81,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          1.5,
+          0,
+          3,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 32,
+    "lookAt": [
+      -1.5645736213381018,
+      1.4876574386658592,
+      -4.0175805928307335,
+    ],
+    "position": [
+      -1.4945640544735403,
+      1.4969073777651056,
+      -2.8038420761348513,
+    ],
+  },
+  "shotIndex": 2,
+  "shotLocalT": 3,
+  "t": 9,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · max-bounds @ t=0.5×duration (7.5s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.9450000000000001,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -3,
+          0,
+          -3,
+        ],
+        "rotationY": 0.7853981633974483,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 0.5,
+      "activeAction": "look_at",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0.027813605273089792,
+        "headYaw": 0.39269908169872414,
+        "hipY": 0.63,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          5,
+          0,
+          5,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 45,
+    "lookAt": [
+      5,
+      1.26,
+      5,
+    ],
+    "position": [
+      3.851949702904731,
+      1.6,
+      2.2283614024661396,
+    ],
+  },
+  "shotIndex": 1,
+  "shotLocalT": 2.5,
+  "t": 7.5,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · max-bounds @ t=0.25×duration (3.75s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0.75,
+      "activeAction": "walk",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 2.5717582782094415e-16,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": -2.5717582782094415e-16,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.9450000000000001,
+        "legL": {
+          "hip": -3.6739403974420594e-16,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 3.6739403974420594e-16,
+          "knee": 2.2043642384652356e-16,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -3.409009742330268,
+          0,
+          -3.409009742330268,
+        ],
+        "rotationY": 0.7853981633974483,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 0.75,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.6309754516100806,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": -0.007653668647301808,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          5,
+          0,
+          5,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 60,
+    "lookAt": [
+      -5,
+      1.8900000000000001,
+      -5,
+    ],
+    "position": [
+      -5,
+      1.7831249999999998,
+      -1.6249999999999996,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 3.75,
+  "t": 3.75,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · max-bounds @ t=0.75×duration (11.25s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0.25,
+      "activeAction": "sit",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.5681666666666667,
+        "legL": {
+          "hip": -1.48352986419518,
+          "knee": 1.48352986419518,
+        },
+        "legR": {
+          "hip": -1.48352986419518,
+          "knee": 1.48352986419518,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -3,
+          0,
+          -3,
+        ],
+        "rotationY": 0.7853981633974483,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 0.25,
+      "activeAction": "look_at",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": -0.005398845846588558,
+        "headYaw": 0.15271630954950383,
+        "hipY": 0.63,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0.11118566883368125,
+      },
+      "root": {
+        "position": [
+          5,
+          0,
+          5,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 75,
+    "lookAt": [
+      19.84375,
+      10,
+      -19.95813293868264,
+    ],
+    "position": [
+      20,
+      3,
+      -17.5,
+    ],
+  },
+  "shotIndex": 2,
+  "shotLocalT": 1.25,
+  "t": 11.25,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · max-bounds @ t=0×duration (0s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0,
+      "activeAction": "walk",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": -0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.9450000000000001,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": -0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -5,
+          0,
+          -5,
+        ],
+        "rotationY": 0.7853981633974483,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 0,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.63,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          5,
+          0,
+          5,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 60,
+    "lookAt": [
+      -5,
+      1.8900000000000001,
+      -5,
+    ],
+    "position": [
+      -5,
+      1.7,
+      1,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 0,
+  "t": 0,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · max-bounds @ t=1×duration (15s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 1,
+      "activeAction": "sit",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.546,
+        "legL": {
+          "hip": -1.5707963267948966,
+          "knee": 1.5707963267948966,
+        },
+        "legR": {
+          "hip": -1.5707963267948966,
+          "knee": 1.5707963267948966,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          -3,
+          0,
+          -3,
+        ],
+        "rotationY": 0.7853981633974483,
+      },
+    },
+    "actor_b": {
+      "actionProgress": 1,
+      "activeAction": "look_at",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": -0.043190766772708465,
+        "headYaw": 1.2217304763960306,
+        "hipY": 0.63,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0.88948535066945,
+      },
+      "root": {
+        "position": [
+          5,
+          0,
+          5,
+        ],
+        "rotationY": 3.141592653589793,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 75,
+    "lookAt": [
+      18.75,
+      10,
+      -19.665063509461095,
+    ],
+    "position": [
+      20,
+      3,
+      -17.5,
+    ],
+  },
+  "shotIndex": 2,
+  "shotLocalT": 5,
+  "t": 15,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · single-actor-monologue @ t=0.5×duration (2.5s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0.5,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.7786193976625565,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": -0.014142135623730949,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          0,
+          0,
+          0,
+        ],
+        "rotationY": 0,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 45,
+    "lookAt": [
+      0,
+      1.548,
+      0,
+    ],
+    "position": [
+      0,
+      1.6,
+      3,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 2.5,
+  "t": 2.5,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · single-actor-monologue @ t=0.25×duration (1.25s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0.25,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.7781573480615127,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0.018477590650225736,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          0,
+          0,
+          0,
+        ],
+        "rotationY": 0,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 45,
+    "lookAt": [
+      0,
+      1.548,
+      0,
+    ],
+    "position": [
+      0,
+      1.6,
+      3,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 1.25,
+  "t": 1.25,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · single-actor-monologue @ t=0.75×duration (3.75s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0.75,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.7749754516100806,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": -0.007653668647301808,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          0,
+          0,
+          0,
+        ],
+        "rotationY": 0,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 45,
+    "lookAt": [
+      0,
+      1.548,
+      0,
+    ],
+    "position": [
+      0,
+      1.6,
+      3,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 3.75,
+  "t": 3.75,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · single-actor-monologue @ t=0×duration (0s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 0,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.774,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          0,
+          0,
+          0,
+        ],
+        "rotationY": 0,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 45,
+    "lookAt": [
+      0,
+      1.548,
+      0,
+    ],
+    "position": [
+      0,
+      1.6,
+      3,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 0,
+  "t": 0,
+}
+`;
+
+exports[`F-PS-003 · 고정 fixture 3개가 동일하게 재생된다 > F-PS-003 · single-actor-monologue @ t=1×duration (5s) matches its snapshot 1`] = `
+{
+  "actors": {
+    "actor_a": {
+      "actionProgress": 1,
+      "activeAction": "idle",
+      "joints": {
+        "armL": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "armR": {
+          "elbow": 0.15,
+          "shoulderPitch": 0,
+          "shoulderYaw": 0,
+        },
+        "headPitch": 0,
+        "headYaw": 0,
+        "hipY": 0.7704644660940673,
+        "legL": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "legR": {
+          "hip": 0,
+          "knee": 0,
+        },
+        "spinePitch": 0.02,
+        "spineYaw": 0,
+      },
+      "root": {
+        "position": [
+          0,
+          0,
+          0,
+        ],
+        "rotationY": 0,
+      },
+    },
+  },
+  "camera": {
+    "fovDeg": 45,
+    "lookAt": [
+      0,
+      1.548,
+      0,
+    ],
+    "position": [
+      0,
+      1.6,
+      3,
+    ],
+  },
+  "shotIndex": 0,
+  "shotLocalT": 5,
+  "t": 5,
+}
+`;
