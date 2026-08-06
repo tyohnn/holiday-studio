@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest"
+import { alleyEncounter } from "../fixtures/index.js"
+import { resolveCamera, type CameraIntent } from "../src/camera.js"
+
+describe("resolveCamera", () => {
+  const intents: CameraIntent[] = [
+    {
+      framing: "wide",
+      move: "static",
+      subject: { kind: "actor", ref: "actor_a" },
+    },
+    {
+      framing: "medium",
+      move: "dolly_in",
+      subject: { kind: "actor", ref: "actor_b" },
+    },
+    {
+      framing: "close",
+      move: "dolly_out",
+      subject: { kind: "actor", ref: "actor_a" },
+    },
+    {
+      framing: "over_shoulder",
+      move: "pan",
+      subject: { kind: "actor", ref: "actor_b" },
+    },
+    {
+      framing: "low",
+      move: "orbit",
+      subject: { kind: "actor", ref: "actor_a" },
+    },
+    {
+      framing: "high",
+      move: "handheld",
+      subject: { kind: "actor", ref: "actor_b" },
+    },
+    {
+      framing: "medium",
+      move: "static",
+      subject: { kind: "prop", ref: "prop_lamp" },
+    },
+    {
+      framing: "medium",
+      move: "static",
+      subject: { kind: "point", at: [1, 2, 3] },
+    },
+  ]
+
+  for (const intent of intents) {
+    it(`is deterministic for ${intent.framing}/${intent.move}/${intent.subject.kind}`, () => {
+      const a = resolveCamera(intent, alleyEncounter)
+      const b = resolveCamera(intent, alleyEncounter)
+      expect(a).toEqual(b)
+    })
+  }
+
+  it("static moves have no end pose", () => {
+    const result = resolveCamera(
+      {
+        framing: "medium",
+        move: "static",
+        subject: { kind: "actor", ref: "actor_a" },
+      },
+      alleyEncounter
+    )
+    expect(result.end).toBeUndefined()
+  })
+
+  it("non-static moves always have an end pose", () => {
+    for (const move of [
+      "dolly_in",
+      "dolly_out",
+      "pan",
+      "orbit",
+      "handheld",
+    ] as const) {
+      const result = resolveCamera(
+        { framing: "medium", move, subject: { kind: "actor", ref: "actor_a" } },
+        alleyEncounter
+      )
+      expect(result.end).toBeDefined()
+    }
+  })
+
+  it("fovDeg stays within the documented [20, 75] bound for every framing", () => {
+    const framings = [
+      "wide",
+      "medium",
+      "close",
+      "over_shoulder",
+      "low",
+      "high",
+    ] as const
+    for (const framing of framings) {
+      const result = resolveCamera(
+        { framing, move: "static", subject: { kind: "actor", ref: "actor_a" } },
+        alleyEncounter
+      )
+      expect(result.start.fovDeg).toBeGreaterThanOrEqual(20)
+      expect(result.start.fovDeg).toBeLessThanOrEqual(75)
+    }
+  })
+
+  it("does not mutate the input graph", () => {
+    const snapshot = structuredClone(alleyEncounter)
+    resolveCamera(
+      {
+        framing: "close",
+        move: "dolly_in",
+        subject: { kind: "actor", ref: "actor_a" },
+      },
+      alleyEncounter
+    )
+    expect(alleyEncounter).toEqual(snapshot)
+  })
+})
