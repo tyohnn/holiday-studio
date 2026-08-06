@@ -94,6 +94,26 @@ HITL(`needsApproval`)은 v0.1에 넣지 않는다. 축소를 승인받으려 멈
 
 ## 5. 스트리밍과 내구성
 
+### 구현하며 확인한 API 현실 (ADR-PS-001과 어긋나는 부분)
+
+`node_modules`에서 실제 타입을 확인한 결과 두 가지가 ADR의 서술과 다르다. **ADR을 뒤집는 게 아니라 배선 위치가 다르다.**
+
+1. **`WorkflowAgent.generate()`는 없다.** 호출하면 `Not implemented`를 던진다. 구조화 출력 한 번을 받을 때도 `.stream({ output: Output.object({ schema }) })`를 쓴다. ADR의 “`stream()` 중심 — `generate()` 패턴과 다름”이 예상보다 강한 형태로 사실이었다.
+2. **`getWritable()`과 `'use workflow'` / `'use step'` 런타임은 `@ai-sdk/workflow`가 아니라 별도 `workflow` 패키지(Workflow DevKit)에 있다.** 따라서 `@previz/agent`는 `getWritable()`을 스스로 호출할 수 없고, 호출해서도 안 된다 — 그러면 순수 로직 패키지가 Next 번들러 플러그인에 묶인다.
+
+**결정** — `planScene`/`reviseScene`은 `writable?: WritableStream`을 **매개변수로 받는다.** `getWritable()` 호출과 DevKit 플러그인 배선은 `apps/web` 쪽 `'use workflow'` 라우트가 담당한다. 덕분에 에이전트 패키지는 Node·vitest에서 API 키 없이 그대로 테스트된다.
+
+`'use step'` 지시자는 툴 `execute` 첫 문장에 그대로 둔다 — 평범한 Node에서는 무해하고, DevKit 플러그인을 통과할 때만 durable step이 된다.
+
+### `apps/web`이 해야 하는 배선
+
+1. env: `ANTHROPIC_API_KEY`, 선택적 `PREVIZ_AGENT_MODEL_ID`
+2. `next.config.ts`에 Workflow DevKit의 Next 플러그인 추가 — 안 하면 `'use step'`이 그냥 주석이 되고 내구성이 없다
+3. `'use workflow'` 라우트가 `WorkflowAgent`를 만들고 `tools: { plan_scene, revise_scene }`를 붙인 뒤 `getWritable()`을 `writable`로 넘긴다
+4. 결과의 `graph` / `clampReports` / `appliedOps` / `reasonCode`를 버전 히스토리에 저장한다 — 에이전트 패키지는 저장소를 직접 부르지 않는다
+
+---
+
 - 출력은 `getWritable()` + `WorkflowChatTransport`로 Studio 채팅에 연결한다. 생성 중 새로고침해도 이어진다 (ADR-PS-001 근거).
 - 생성 단계(`parsing`/`validating`/`repairing`)를 진행 상태로 흘린다 — `US-PS-002`, 그리고 UX 원칙 3(“에이전트 작업 중에도 진행 상태를 보여 도파민을 끊지 않는다”).
 - `runtimeContext` / `toolsContext`에는 **직렬화 가능한 값만** 넣는다. Supabase 클라이언트·DB 핸들 금지 (ADR-PS-001 트레이드오프). 저장은 워크플로 바깥에서 `projectId`/`versionId`로 한다.

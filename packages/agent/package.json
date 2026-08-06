@@ -7,7 +7,8 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "test:model": "vitest run --config vitest.model.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.33",

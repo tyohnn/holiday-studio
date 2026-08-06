@@ -7,6 +7,6 @@
       "@previz/agent/*": ["./src/*"]
     }
   },
-  "include": ["src", "tests"],
+  "include": ["src", "tests", "tests-model", "vitest.config.ts", "vitest.model.config.ts"],
   "exclude": ["node_modules", "dist"]
 }
