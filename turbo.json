@@ -1,0 +1,55 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "tui",
+  "globalEnv": ["NODE_ENV", "CI"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": [
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "ANTHROPIC_API_KEY",
+        "PREVIZ_AGENT_MODEL_ID",
+        "PREVIZ_INVITE_CODE"
+      ]
+    },
+    "lint": {
+      "dependsOn": ["^lint"]
+    },
+    "format": {
+      "dependsOn": ["^format"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+    "test": {
+      "dependsOn": ["^test"],
+      "env": [
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "ANTHROPIC_API_KEY",
+        "PREVIZ_AGENT_MODEL_ID",
+        "PREVIZ_INVITE_CODE"
+      ]
+    },
+    "test:model": {
+      "cache": false,
+      "env": ["ANTHROPIC_API_KEY", "PREVIZ_AGENT_MODEL_ID"]
+    },
+    "e2e": {
+      "cache": false,
+      "env": [
+        "PLAYWRIGHT_BASE_URL",
+        "PLAYWRIGHT_PORT",
+        "PREVIZ_E2E_SHARE_URL",
+        "PREVIZ_E2E_MP4_FIXTURE"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

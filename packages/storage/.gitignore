@@ -1,0 +1,5 @@
+# Local Supabase credentials for integration tests (see tests/support/env.ts
+# and README.md "Running tests" below). Root .gitignore already ignores
+# `.env*` repo-wide; this file documents the intent locally too since this
+# package is the one that reads it.
+.env.test
