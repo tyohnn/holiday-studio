@@ -37,6 +37,11 @@ vi.mock("@/lib/session", () => ({
   requireSessionId: () => requireSessionIdMock(),
 }))
 
+const trackEventMock = vi.fn()
+vi.mock("@/lib/analytics/track", () => ({
+  trackEvent: (...args: unknown[]) => trackEventMock(...args),
+}))
+
 function formDataWith(prompt: string): FormData {
   const formData = new FormData()
   formData.set("prompt", prompt)
@@ -61,6 +66,7 @@ describe("G-9a · app/actions.ts createProjectFromPrompt — duplicate-submissio
     redirectMock.mockClear()
     requireSessionIdMock.mockReset()
     requireSessionIdMock.mockResolvedValue("session-1")
+    trackEventMock.mockReset().mockResolvedValue(undefined)
 
     // Each call gets a distinct id — lets assertions tell "one project
     // shared by both callers" apart from "two projects, one per caller".
@@ -122,5 +128,50 @@ describe("G-9a · app/actions.ts createProjectFromPrompt — duplicate-submissio
 
     expect(createProjectMock).toHaveBeenCalledTimes(2)
     expect(firstUrl).not.toBe(secondUrl)
+  })
+})
+
+describe("F-PS-011 · app/actions.ts createProjectFromPrompt — compose_submitted", () => {
+  beforeEach(() => {
+    createProjectMock.mockReset()
+    startMock.mockReset()
+    redirectMock.mockClear()
+    requireSessionIdMock.mockReset()
+    requireSessionIdMock.mockResolvedValue("session-1")
+    trackEventMock.mockReset().mockResolvedValue(undefined)
+
+    createProjectMock.mockResolvedValue({ ok: true, value: { id: "project-1" } })
+    startMock.mockResolvedValue({ runId: "run-1" })
+  })
+
+  it("F-PS-011 · fires compose_submitted with the real prompt length after project creation, before redirecting", async () => {
+    const { createProjectFromPrompt } = await import("@/app/actions")
+
+    await redirectUrlOf(
+      createProjectFromPrompt(composeInitialState, formDataWith("비 오는 골목, 8초"))
+    )
+
+    expect(trackEventMock).toHaveBeenCalledTimes(1)
+    expect(trackEventMock).toHaveBeenCalledWith({
+      name: "compose_submitted",
+      ps_sid: "session-1",
+      project_id: "project-1",
+      properties: {
+        prompt_length: "비 오는 골목, 8초".length,
+        duration_s: 8,
+        mood_provided: false,
+      },
+    })
+  })
+
+  it("F-PS-011 · a failing analytics call never breaks the compose submission — it still redirects into Studio", async () => {
+    trackEventMock.mockReset().mockRejectedValue(new Error("sink is down"))
+    const { createProjectFromPrompt } = await import("@/app/actions")
+
+    const url = await redirectUrlOf(
+      createProjectFromPrompt(composeInitialState, formDataWith("실패해도 제출은 성공"))
+    )
+
+    expect(url).toMatch(/^\/studio\/project-1\?runId=run-1$/)
   })
 })

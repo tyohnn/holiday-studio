@@ -20,6 +20,17 @@ vi.mock("@/app/studio/[projectId]/actions", () => ({
   revokeShareAction: vi.fn(),
 }))
 
+// `ExportDialog` (rendered inside `StudioActions`) now calls into F-PS-011's
+// export-analytics Server Actions, which import `@previz/storage` — that
+// package refuses to load into a browser-like global (jsdom defines
+// `window`), so this needs the same treatment as the mock above.
+vi.mock("@/app/studio/[projectId]/analytics-actions", () => ({
+  trackExportStartedAction: vi.fn(),
+  trackExportSucceededAction: vi.fn(),
+  trackExportFailedAction: vi.fn(),
+  trackPreviewPlayedAction: vi.fn(),
+}))
+
 const graph = alleyEncounter
 
 describe("PG-PS-002 · Studio Actions", () => {

@@ -45,6 +45,7 @@ import { IconMoodEmpty } from "@tabler/icons-react"
 import type { SceneGraph, Version } from "@previz/scene-graph"
 import { buttonVariants } from "@workspace/ui/components/button"
 
+import { trackPreviewPlayedAction } from "@/app/studio/[projectId]/analytics-actions"
 import { ActorLegend } from "@/components/studio/actor-legend"
 import { AgentChatPanel } from "@/components/studio/agent-chat-panel"
 import { GeneratingScreen } from "@/components/studio/generating-screen"
@@ -58,6 +59,7 @@ import { StudioActions } from "@/components/studio/studio-actions"
 import { useReducedMotion } from "@/components/studio/use-reduced-motion"
 import { useStudioClock } from "@/components/studio/use-studio-clock"
 import type { SceneSource } from "@/lib/studio/scene-source"
+import { shotIndexAtTime } from "@/lib/studio/timeline"
 import type { EncodePrevizResult } from "@previz/previz-runtime/capture"
 
 export type StudioShellProps = {
@@ -146,6 +148,28 @@ function StudioReady({ projectId, graph, versions, readOnly }: StudioReadyProps)
   function handleScrub(nextT: number): void {
     clock.pause()
     clock.seek(nextT)
+    trackPreview("scrub", shotIndexAtTime(graph.shots, nextT))
+  }
+
+  // F-PS-011 `preview_played` (§G-1): fire-and-forget, routed through a
+  // Server Action (`analytics-actions.ts`) since the sink is server-only.
+  // Fixture demo scenes (`readOnly`) aren't real projects — `projectId` is
+  // a slug, not a uuid, so `trackEvent` would reject the event anyway
+  // (swallowed, never thrown); skipping here just avoids the pointless
+  // round-trip.
+  function trackPreview(action: "play" | "restart" | "scrub", shotIndex: number): void {
+    if (readOnly) return
+    void trackPreviewPlayedAction(projectId, action, shotIndex)
+  }
+
+  function handlePlay(): void {
+    clock.play()
+    trackPreview("play", shotIndexAtTime(graph.shots, clock.t))
+  }
+
+  function handleRestart(): void {
+    clock.restart()
+    trackPreview("restart", 0)
   }
 
   return (
@@ -182,9 +206,9 @@ function StudioReady({ projectId, graph, versions, readOnly }: StudioReadyProps)
           shots={graph.shots}
           t={clock.t}
           playing={clock.playing}
-          onPlay={clock.play}
+          onPlay={handlePlay}
           onPause={clock.pause}
-          onRestart={clock.restart}
+          onRestart={handleRestart}
           onScrub={handleScrub}
         />
       </section>

@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache"
 import { createProjectStoreFromEnv } from "@previz/storage"
 
 import { requireSessionId } from "@/lib/session"
+import { trackEvent } from "@/lib/analytics/track"
+import { sha256Hex } from "@/lib/analytics/hash"
+import { findVersionSeq } from "@/lib/studio/version-lookup"
 
 export type RestoreVersionState = { ok: boolean; message?: string }
 
@@ -23,6 +26,18 @@ export async function restoreVersionAction(
   const ownerSessionId = await requireSessionId()
   const store = createProjectStoreFromEnv()
 
+  // F-PS-011 `version_restored.properties.restored_from_version_seq` needs
+  // the *source* version's seq — `restoreVersion` below only returns the
+  // brand-new version it creates, so this is looked up up-front (best
+  // effort: `null` just means the analytics event below is skipped, it
+  // never blocks the restore itself).
+  const restoredFromVersionSeq = await findVersionSeq(
+    store,
+    projectId,
+    ownerSessionId,
+    versionId
+  )
+
   const result = await store.restoreVersion({
     projectId,
     ownerSessionId,
@@ -36,6 +51,18 @@ export async function restoreVersionAction(
       ok: false,
       message: "이전 버전으로 되돌리는 데 실패했어요. 잠시 후 다시 시도해 주세요.",
     }
+  }
+
+  if (restoredFromVersionSeq !== null) {
+    await trackEvent({
+      name: "version_restored",
+      ps_sid: ownerSessionId,
+      project_id: projectId,
+      properties: {
+        restored_from_version_seq: restoredFromVersionSeq,
+        new_version_seq: result.value.seq,
+      },
+    }).catch(() => {})
   }
 
   revalidatePath(`/studio/${projectId}`)
@@ -69,6 +96,21 @@ export async function createShareAction(
     }
   }
 
+  // F-PS-011 `share_created.properties.version_seq` — `createShare` only
+  // returns the `ShareToken` (token/projectId/versionId/timestamps, no
+  // `seq`), so this is a best-effort lookup after the fact; a lookup
+  // failure only skips the analytics event, never the share itself (the
+  // share was already created above).
+  const versionSeq = await findVersionSeq(store, projectId, ownerSessionId, versionId)
+  if (versionSeq !== null) {
+    await trackEvent({
+      name: "share_created",
+      ps_sid: ownerSessionId,
+      project_id: projectId,
+      properties: { version_seq: versionSeq },
+    }).catch(() => {})
+  }
+
   return { ok: true, token: result.value.token }
 }
 
@@ -80,7 +122,20 @@ export async function createShareAction(
  */
 export type RevokeShareState = { ok: boolean; message?: string }
 
-export async function revokeShareAction(token: string): Promise<RevokeShareState> {
+/**
+ * `projectId` is not needed by `revokeShare` itself (a token is
+ * self-scoping — see `ProjectStore.revokeShare`'s doc comment), but
+ * `revokeShare` returns only `void` on success, and `share_revoked`
+ * (F-PS-011) still needs a `project_id` for its envelope. `ShareDialog`
+ * already has its own `projectId` prop, so this is threaded through from
+ * there rather than re-resolving it server-side via a
+ * `resolveShare(token)` call that would only work *before* revocation
+ * (after, the token no longer resolves — F-PS-009's "revoked ⇒ 404" rule).
+ */
+export async function revokeShareAction(
+  token: string,
+  projectId: string
+): Promise<RevokeShareState> {
   const ownerSessionId = await requireSessionId()
   const store = createProjectStoreFromEnv()
 
@@ -91,6 +146,14 @@ export async function revokeShareAction(token: string): Promise<RevokeShareState
       message: "링크를 비활성화하지 못했어요. 잠시 후 다시 시도해 주세요.",
     }
   }
+
+  const shareIdHash = await sha256Hex(token)
+  await trackEvent({
+    name: "share_revoked",
+    ps_sid: ownerSessionId,
+    project_id: projectId,
+    properties: { share_id_hash: shareIdHash },
+  }).catch(() => {})
 
   return { ok: true }
 }

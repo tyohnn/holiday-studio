@@ -35,6 +35,9 @@ importers:
       '@previz/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@previz/analytics':
+        specifier: workspace:*
+        version: link:../../packages/analytics
       '@previz/previz-runtime':
         specifier: workspace:*
         version: link:../../packages/previz-runtime

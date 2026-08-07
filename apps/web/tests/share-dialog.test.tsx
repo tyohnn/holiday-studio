@@ -90,7 +90,9 @@ describe("F-PS-009 · Share dialog", () => {
 
     await user.click(screen.getByRole("button", { name: "링크 비활성화" }))
 
-    await waitFor(() => expect(revokeShareActionMock).toHaveBeenCalledWith("tok_revoke_me"))
+    await waitFor(() =>
+      expect(revokeShareActionMock).toHaveBeenCalledWith("tok_revoke_me", "p1")
+    )
     expect(await screen.findByText("아직 공유 링크가 없어요.")).toBeInTheDocument()
   })
 

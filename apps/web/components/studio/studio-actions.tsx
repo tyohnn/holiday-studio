@@ -43,6 +43,7 @@ export function StudioActions({
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-heading text-sm font-medium">Actions</h2>
         <ExportDialog
+          projectId={projectId}
           graph={graph}
           latestVersionId={latestVersionId}
           canvasReady={canvasReady}

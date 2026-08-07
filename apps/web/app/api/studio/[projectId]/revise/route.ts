@@ -3,6 +3,7 @@ import { start } from "workflow/api"
 import { createProjectStoreFromEnv } from "@previz/storage"
 
 import { requireSessionId } from "@/lib/session"
+import { trackEvent } from "@/lib/analytics/track"
 import { reviseSceneWorkflow } from "@/lib/studio/scene-workflow"
 import type { StartedRunResponse } from "@/lib/studio/run-status"
 
@@ -38,6 +39,20 @@ export async function POST(
   }
 
   const latest = versions.value[versions.value.length - 1]!
+  const createdAt = new Date().toISOString()
+
+  // F-PS-011 `revision_requested` — fired here (at kickoff, once the
+  // project/version lookups above have already confirmed there's
+  // something to revise), not inside the workflow step: the reference
+  // point every `revision_succeeded`/`revision_failed`'s `elapsed_ms`
+  // measures from is "the user asked for this revision", which is exactly
+  // this moment.
+  await trackEvent({
+    name: "revision_requested",
+    ps_sid: ownerSessionId,
+    project_id: projectId,
+    properties: { request_length: utterance.length, prior_version_seq: latest.seq },
+  }).catch(() => {})
 
   const run = await start(reviseSceneWorkflow, [
     {
@@ -46,7 +61,8 @@ export async function POST(
       graph: latest.graph,
       utterance,
       versionId: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
+      createdAt,
+      priorVersionSeq: latest.seq,
     },
   ])
 

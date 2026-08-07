@@ -16,6 +16,7 @@
   "dependencies": {
     "@ai-sdk/react": "^4.0.58",
     "@previz/agent": "workspace:*",
+    "@previz/analytics": "workspace:*",
     "@previz/previz-runtime": "workspace:*",
     "@previz/scene-graph": "workspace:*",
     "@previz/storage": "workspace:*",

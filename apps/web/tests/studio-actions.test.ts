@@ -28,6 +28,11 @@ vi.mock("@/lib/session", () => ({
   requireSessionId: () => requireSessionIdMock(),
 }))
 
+const trackEventMock = vi.fn()
+vi.mock("@/lib/analytics/track", () => ({
+  trackEvent: (...args: unknown[]) => trackEventMock(...args),
+}))
+
 type FakeStorageResult<T> =
   | { ok: true; value: T }
   | { ok: false; error: { kind: string; message: string } }
@@ -43,6 +48,18 @@ function makeFakeStore() {
     },
     historyOf(projectId: string): Version[] {
       return historyByProject.get(projectId) ?? []
+    },
+    async listVersions(
+      projectId: string,
+      ownerSessionId: string
+    ): Promise<FakeStorageResult<Version[]>> {
+      if (ownerByProject.get(projectId) !== ownerSessionId) {
+        return {
+          ok: false,
+          error: { kind: "not_found", message: `listVersions: no project "${projectId}" owned by this session.` },
+        }
+      }
+      return { ok: true, value: historyByProject.get(projectId) ?? [] }
     },
     async restoreVersion(input: {
       projectId: string
@@ -112,6 +129,7 @@ describe("F-PS-007 / US-PS-007 · restoreVersionAction", () => {
   beforeEach(() => {
     revalidatePathMock.mockReset()
     requireSessionIdMock.mockReset()
+    trackEventMock.mockReset().mockResolvedValue(undefined)
     fakeStore = makeFakeStore()
   })
 
@@ -183,5 +201,41 @@ describe("F-PS-007 / US-PS-007 · restoreVersionAction", () => {
     expect(result.ok).toBe(false)
     expect(revalidatePathMock).not.toHaveBeenCalled()
     expect(fakeStore.historyOf(PROJECT_ID)).toHaveLength(2)
+  })
+
+  it("F-PS-011 · a successful restore fires version_restored with the source version's seq and the brand-new version's seq", async () => {
+    requireSessionIdMock.mockResolvedValue(OWNER)
+    fakeStore.seed(PROJECT_ID, OWNER, seedTwoVersionHistory())
+
+    const { restoreVersionAction } = await import("@/app/studio/[projectId]/actions")
+    await restoreVersionAction(PROJECT_ID, "version-1")
+
+    expect(trackEventMock).toHaveBeenCalledWith({
+      name: "version_restored",
+      ps_sid: OWNER,
+      project_id: PROJECT_ID,
+      properties: { restored_from_version_seq: 1, new_version_seq: 3 },
+    })
+  })
+
+  it("F-PS-011 · a failed restore never fires version_restored", async () => {
+    requireSessionIdMock.mockResolvedValue(OTHER)
+    fakeStore.seed(PROJECT_ID, OWNER, seedTwoVersionHistory())
+
+    const { restoreVersionAction } = await import("@/app/studio/[projectId]/actions")
+    await restoreVersionAction(PROJECT_ID, "version-1")
+
+    expect(trackEventMock).not.toHaveBeenCalled()
+  })
+
+  it("F-PS-011 · a failing analytics call never breaks a successful restore", async () => {
+    requireSessionIdMock.mockResolvedValue(OWNER)
+    fakeStore.seed(PROJECT_ID, OWNER, seedTwoVersionHistory())
+    trackEventMock.mockReset().mockRejectedValue(new Error("sink is down"))
+
+    const { restoreVersionAction } = await import("@/app/studio/[projectId]/actions")
+    const result = await restoreVersionAction(PROJECT_ID, "version-1")
+
+    expect(result).toEqual({ ok: true })
   })
 })

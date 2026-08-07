@@ -17,7 +17,9 @@ import { EXAMPLE_PROMPTS } from "@/lib/example-prompts"
  * all, see its `server-only-guard.ts` — jsdom defines `window`, so leaving
  * it unmocked would throw at import time here regardless of which test
  * path runs), `workflow/api`, `next/navigation`'s `redirect`, and
- * `@/lib/session`.
+ * `@/lib/session`. `@/lib/analytics/track` joins that list for the same
+ * reason as `@previz/storage`: it imports `@previz/analytics`, which has
+ * an identical `server-only-guard.ts`.
  */
 
 const createProjectMock = vi.fn()
@@ -25,6 +27,11 @@ vi.mock("@previz/storage", () => ({
   createProjectStoreFromEnv: vi.fn(() => ({
     createProject: (...args: unknown[]) => createProjectMock(...args),
   })),
+}))
+
+const trackEventMock = vi.fn()
+vi.mock("@/lib/analytics/track", () => ({
+  trackEvent: (...args: unknown[]) => trackEventMock(...args),
 }))
 
 const startMock = vi.fn()
@@ -53,6 +60,7 @@ describe("F-PS-001 / US-PS-001 · Compose", () => {
     redirectMock.mockClear()
     requireSessionIdMock.mockReset()
     requireSessionIdMock.mockResolvedValue("session-1")
+    trackEventMock.mockReset().mockResolvedValue(undefined)
   })
 
   it("F-PS-001 · an empty submit is rejected inline with a message and a usable example, and never reaches storage", async () => {

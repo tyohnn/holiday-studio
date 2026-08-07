@@ -87,7 +87,7 @@ export function ShareDialog({ projectId, latestVersionId, readOnly }: ShareDialo
 
   async function handleRevoke(token: string) {
     setState({ kind: "revoking", token })
-    const result = await revokeShareAction(token)
+    const result = await revokeShareAction(token, projectId)
     if (!result.ok) {
       setState({
         kind: "error",

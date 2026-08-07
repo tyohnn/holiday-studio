@@ -3,6 +3,9 @@ import { IconLinkOff } from "@tabler/icons-react"
 import { createProjectStoreFromEnv } from "@previz/storage"
 
 import { SharePlayer } from "@/components/share/share-player"
+import { trackEvent } from "@/lib/analytics/track"
+import { sha256Hex } from "@/lib/analytics/hash"
+import { readSessionId } from "@/lib/session"
 import { resolveShareViewState } from "@/lib/share/token-state"
 
 type ShareViewerPageProps = {
@@ -31,6 +34,24 @@ export default async function ShareViewerPage({
   }
 
   const { project, version } = state.share
+
+  // F-PS-011 `share_viewed` — the visitor's own `ps_sid` (never the
+  // project owner's, and never the raw token — `share_id_hash` is a
+  // sha256 digest, see `@/lib/analytics/hash`). Best-effort: skipped
+  // outright if this is the very first request before proxy's Set-Cookie
+  // has round-tripped (`readSessionId` returns `null` then) rather than
+  // emitting an event with an empty `ps_sid`, which `AnalyticsEventSchema`
+  // would reject anyway.
+  const viewerSessionId = await readSessionId()
+  if (viewerSessionId) {
+    const shareIdHash = await sha256Hex(token)
+    await trackEvent({
+      name: "share_viewed",
+      ps_sid: viewerSessionId,
+      project_id: project.id,
+      properties: { share_id_hash: shareIdHash },
+    }).catch(() => {})
+  }
 
   return (
     <main className="flex min-h-svh flex-col items-center bg-black">

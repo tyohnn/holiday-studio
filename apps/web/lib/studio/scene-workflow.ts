@@ -43,7 +43,42 @@ import {
   type Version,
   type VersionOrigin,
 } from "@previz/scene-graph"
-import { createProjectStoreFromEnv } from "@previz/storage"
+import { createProjectStoreFromEnv, type ProjectStore } from "@previz/storage"
+
+import { trackEvent } from "@/lib/analytics/track"
+import { classifyRevisionType, countChangedNodes } from "@/lib/studio/revision-analytics"
+
+/**
+ * F-PS-010 best-effort project-status write (`docs/audit/00-summary.md`
+ * §G-4): moves `projects.status` to `ready` after a successful
+ * `appendVersion`, or to `failed` on either an agent failure (`plan_scene`/
+ * `revise_scene` itself returned `ok: false`) or a storage failure while
+ * persisting. "Best-effort" per the task brief: a failure writing the
+ * status must never change the `SceneWorkflowResult` this module already
+ * decided to return — it's swallowed and logged here, not surfaced to the
+ * caller, exactly like `@previz/analytics`'s own `track()` never lets an
+ * analytics failure escape into its caller.
+ */
+async function setProjectStatusBestEffort(
+  store: ProjectStore,
+  projectId: string,
+  ownerSessionId: string,
+  status: "ready" | "failed"
+): Promise<void> {
+  try {
+    const result = await store.updateProjectStatus(projectId, ownerSessionId, status)
+    if (!result.ok) {
+      console.error(
+        `[scene-workflow] updateProjectStatus(${status}) failed for project ${projectId}: ${result.error.kind} — ${result.error.message}`
+      )
+    }
+  } catch (error) {
+    console.error(
+      `[scene-workflow] updateProjectStatus(${status}) threw for project ${projectId}:`,
+      error
+    )
+  }
+}
 
 /** Extends `@previz/scene-graph`'s `ReasonCode` with failures that only make sense at this layer (never returned by `@previz/agent`). */
 export type AppReasonCode = ReasonCode | "storage_error"
@@ -101,8 +136,35 @@ async function runGenerateSceneStep(
   // and load-bearing for future streaming UI, just not consumed yet.
   const writable = getWritable()
 
+  // F-PS-011 `scene_generation_started` — fired once per call to this
+  // step, always `attempt: 1`. `planScene` handles its one allowed repair
+  // pass (04-agent.md §3) *internally* and only returns once, so this
+  // layer has no visibility into an intermediate "attempt 1 failed,
+  // retrying as attempt 2" boundary to fire a second "started" event
+  // around — only `first_preview_ready`'s `attempt` (derived from the
+  // result's `repaired` flag below) can tell which pass actually produced
+  // the valid graph.
+  await trackEvent({
+    name: "scene_generation_started",
+    ps_sid: input.ownerSessionId,
+    project_id: input.projectId,
+    properties: { attempt: 1 },
+  }).catch(() => {})
+
   const result = await planScene({ prompt: input.prompt, graphId: input.graphId, writable })
   if (!result.ok) {
+    // No dedicated "generation failed" event exists in F-PS-011's closed
+    // 14-event union (only `scene_generation_started`/`first_preview_ready`
+    // for the generate path — see `packages/analytics/src/metrics.ts`'s
+    // `promptToPreviewSuccessRate`, which infers failure from a `started`
+    // with no matching `ready`, not from a separate failure event). The
+    // project's `status`, however, does need to move regardless.
+    await setProjectStatusBestEffort(
+      createProjectStoreFromEnv(),
+      input.projectId,
+      input.ownerSessionId,
+      "failed"
+    )
     return {
       ok: false,
       reasonCode: result.reasonCode,
@@ -111,7 +173,7 @@ async function runGenerateSceneStep(
     }
   }
 
-  return persistVersion({
+  const persisted = await persistVersion({
     projectId: input.projectId,
     ownerSessionId: input.ownerSessionId,
     versionId: input.versionId,
@@ -121,6 +183,27 @@ async function runGenerateSceneStep(
     clampReports: result.clampReports,
     repaired: result.repaired,
   })
+
+  if (persisted.ok) {
+    await trackEvent({
+      name: "first_preview_ready",
+      ps_sid: input.ownerSessionId,
+      project_id: input.projectId,
+      properties: {
+        // `input.createdAt` is set by the caller (`app/actions.ts` /
+        // `app/api/studio/[projectId]/generate/route.ts`) at the same
+        // moment this generation was kicked off — the closest proxy this
+        // layer has to "the compose_submitted timestamp" without threading
+        // an extra field through both call sites.
+        elapsed_ms: Math.max(0, Date.now() - Date.parse(input.createdAt)),
+        shot_count: persisted.version.graph.shots.length,
+        actor_count: persisted.version.graph.actors.length,
+        attempt: result.repaired ? 2 : 1,
+      },
+    }).catch(() => {})
+  }
+
+  return persisted
 }
 
 export type ReviseSceneWorkflowInput = {
@@ -130,6 +213,14 @@ export type ReviseSceneWorkflowInput = {
   utterance: string
   versionId: string
   createdAt: string
+  /**
+   * `scene_versions.seq` this revision is being requested against — the
+   * caller (`app/api/studio/[projectId]/revise/route.ts`) already reads
+   * this to build `revision_requested`'s own analytics properties, so it's
+   * threaded through here rather than re-queried, for
+   * `revision_failed.properties.prior_version_seq` (F-PS-011).
+   */
+  priorVersionSeq: number
 }
 
 export async function reviseSceneWorkflow(
@@ -145,9 +236,28 @@ async function runReviseSceneStep(
   "use step"
 
   const writable = getWritable()
+  const requestedAtMs = Date.parse(input.createdAt)
 
   const result = await reviseScene({ graph: input.graph, utterance: input.utterance, writable })
   if (!result.ok) {
+    await trackEvent({
+      name: "revision_failed",
+      ps_sid: input.ownerSessionId,
+      project_id: input.projectId,
+      properties: {
+        reason_code: result.reasonCode,
+        elapsed_ms: Math.max(0, Date.now() - requestedAtMs),
+        prior_version_seq: input.priorVersionSeq,
+      },
+    }).catch(() => {})
+
+    await setProjectStatusBestEffort(
+      createProjectStoreFromEnv(),
+      input.projectId,
+      input.ownerSessionId,
+      "failed"
+    )
+
     return {
       ok: false,
       reasonCode: result.reasonCode,
@@ -156,7 +266,7 @@ async function runReviseSceneStep(
     }
   }
 
-  return persistVersion({
+  const persisted = await persistVersion({
     projectId: input.projectId,
     ownerSessionId: input.ownerSessionId,
     versionId: input.versionId,
@@ -166,6 +276,37 @@ async function runReviseSceneStep(
     clampReports: result.clampReports,
     repaired: false,
   })
+
+  if (persisted.ok) {
+    await trackEvent({
+      name: "revision_succeeded",
+      ps_sid: input.ownerSessionId,
+      project_id: input.projectId,
+      properties: {
+        revision_type: classifyRevisionType(result.appliedOps),
+        changed_node_count: countChangedNodes(result.appliedOps),
+        elapsed_ms: Math.max(0, Date.now() - requestedAtMs),
+        new_version_seq: persisted.version.seq,
+      },
+    }).catch(() => {})
+  } else {
+    // SCHEMA GAP (flagged rather than worked around): `persistVersion`'s
+    // storage-failure branch already moves `status` to `failed` (see that
+    // function), but `revision_failed` is deliberately NOT fired here.
+    // This is a storage failure *downstream of a successful* `revise_scene`
+    // — `persisted.reasonCode` is `"storage_error"` (`AppReasonCode`,
+    // defined above), which is not a member of `RevisionReasonCodeSchema`
+    // (`structured_output_failed | validation_failed | unsupported_action |
+    // dangling_reference | ambiguous_revision | out_of_scope | timeout |
+    // unknown` — `packages/analytics/src/events.ts`). There is no
+    // schema-legal `reason_code` to send, so this path is silently absent
+    // from `revision_failed`'s counts — a real, reportable undercount of
+    // revision failures, not fixable from `apps/web` alone
+    // (`RevisionReasonCodeSchema` lives in `packages/analytics`, out of
+    // scope for this task).
+  }
+
+  return persisted
 }
 
 async function persistVersion(input: {
@@ -182,6 +323,7 @@ async function persistVersion(input: {
 
   const history = await store.listVersions(input.projectId, input.ownerSessionId)
   if (!history.ok) {
+    await setProjectStatusBestEffort(store, input.projectId, input.ownerSessionId, "failed")
     return {
       ok: false,
       reasonCode: "storage_error",
@@ -202,6 +344,7 @@ async function persistVersion(input: {
 
   const appended = await store.appendVersion(input.projectId, input.ownerSessionId, version)
   if (!appended.ok) {
+    await setProjectStatusBestEffort(store, input.projectId, input.ownerSessionId, "failed")
     return {
       ok: false,
       reasonCode: "storage_error",
@@ -209,6 +352,8 @@ async function persistVersion(input: {
       operatorMessage: `appendVersion failed: ${appended.error.kind} — ${appended.error.message}`,
     }
   }
+
+  await setProjectStatusBestEffort(store, input.projectId, input.ownerSessionId, "ready")
 
   return {
     ok: true,

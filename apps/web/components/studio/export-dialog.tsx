@@ -44,12 +44,29 @@ import {
 } from "@workspace/ui/components/progress"
 
 import {
+  trackExportFailedAction,
+  trackExportStartedAction,
+  trackExportSucceededAction,
+} from "@/app/studio/[projectId]/analytics-actions"
+import {
   exportReducer,
   initialExportState,
 } from "@/lib/studio/export-state-machine"
+import { toExportReasonCode } from "@/lib/studio/export-analytics"
 import type { RequestExportOptions } from "@/components/studio/preview-canvas-panel"
 
+/**
+ * Wall-clock reference for F-PS-011's `elapsed_ms` properties. A bare
+ * `Date.now()` call textually inside a component body trips
+ * `react-hooks/purity` (it can't tell "only ever runs from an event
+ * handler" from "runs during render" by static analysis alone) — same
+ * reasoning `use-studio-clock.ts`'s module-level `now()` already applies
+ * to `performance.now()`.
+ */
+const now = (): number => Date.now()
+
 export type ExportDialogProps = {
+  projectId: string
   graph: SceneGraph
   /** `null` for read-only fixture scenes — export still works (it only ever reads `graph`), it just has no persisted version to pin, so a `ready` result can never go `expired`. */
   latestVersionId: string | null
@@ -75,6 +92,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function ExportDialog({
+  projectId,
   graph,
   latestVersionId,
   canvasReady,
@@ -82,6 +100,10 @@ export function ExportDialog({
 }: ExportDialogProps) {
   const [state, dispatch] = useReducer(exportReducer, initialExportState)
   const abortControllerRef = useRef<AbortController | null>(null)
+  // Wall-clock reference for `export_succeeded`/`export_failed`'s
+  // `elapsed_ms` (F-PS-011) — set at the same moment `export_started`
+  // fires, read back at whichever terminal event follows.
+  const exportStartedAtRef = useRef<number | null>(null)
   // Every `ready`/`expired` state hands out `URL.createObjectURL` handles
   // (video + sidecar) — tracked here so a new attempt, or unmount, always
   // revokes the previous pair instead of leaking them.
@@ -115,6 +137,14 @@ export function ExportDialog({
     if (state.status === "queued" || state.status === "rendering") return
     revokeCurrentUrls()
     dispatch({ type: "start" })
+    exportStartedAtRef.current = now()
+    // F-PS-011: nothing to attach `version_seq` to for a read-only fixture
+    // scene (`latestVersionId === null` — see this component's own doc
+    // comment) — skip the round-trip rather than firing an event the
+    // server action would just no-op on anyway.
+    if (latestVersionId) {
+      void trackExportStartedAction(projectId, latestVersionId)
+    }
 
     const controller = new AbortController()
     abortControllerRef.current = controller
@@ -143,10 +173,27 @@ export function ExportDialog({
         sidecarUrl,
         forVersionId: latestVersionId,
       })
+      if (latestVersionId) {
+        void trackExportSucceededAction(
+          projectId,
+          latestVersionId,
+          now() - (exportStartedAtRef.current ?? now()),
+          result.blob.size,
+          durationSec
+        )
+      }
     } catch (error) {
       if (error instanceof PrevizExportError && error.reason === "cancelled") {
         dispatch({ type: "cancelled" })
         return
+      }
+      if (latestVersionId) {
+        void trackExportFailedAction(
+          projectId,
+          latestVersionId,
+          now() - (exportStartedAtRef.current ?? now()),
+          toExportReasonCode(error instanceof PrevizExportError ? error.reason : "unknown")
+        )
       }
       const reason = error instanceof PrevizExportError ? error.reason : "unknown"
       dispatch({ type: "failed", reason, message: describeExportFailure(reason) })

@@ -1,5 +1,6 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { createProjectStoreFromEnv } from "@previz/storage"
 
 import { requireSessionId } from "@/lib/session"
@@ -15,25 +16,11 @@ export type DeleteProjectState = { ok: boolean; message?: string }
  * different session comes back identical to a nonexistent one). So a
  * confirm click here can never touch another session's project.
  *
- * SEAM — reported per this task's instructions rather than crossed:
- * `ProjectStore` has no `deleteProject` method. Its full interface is
- * `createProject` / `getProject` / `listProjects` / `appendVersion` /
- * `listVersions` / `restoreVersion` / `createShare` / `revokeShare` /
- * `resolveShare` (`packages/storage/src/types.ts`) — nothing that deletes a
- * project row. The database side is already prepared for it:
- * `supabase/migrations/20260806095858_fix_service_role_grants_token_default_and_cascade.sql`
- * explicitly grants `delete` on `public.projects` and cascades
- * `scene_versions`/`shares`, with a comment noting "F-PS-010 puts project
- * deletion in scope". Adding the repository method itself means editing
- * `packages/storage/**`, which is outside this task's allowed scope (see
- * the hard constraints — three other agents own `packages/**` and
- * `apps/web/lib/studio/**` in this same pass). Rather than fabricate a
- * `deleteProject` call that doesn't exist (breaking the build) or silently
- * report success without deleting anything (lying to the user), this action
- * does the real ownership check and then reports the gap plainly. The
- * confirmation dialog (`@/components/works/delete-project-dialog`) is fully
- * wired and ready the moment `ProjectStore.deleteProject(projectId,
- * ownerSessionId)` exists — only this function's body needs to change.
+ * `ProjectStore.deleteProject` now exists (`packages/storage/src/types.ts`)
+ * — this closes the seam a previous pass of this file flagged rather than
+ * crossed (`docs/audit/00-summary.md` §G-4). Cascades to `scene_versions`/
+ * `shares` at the DB level (`supabase/migrations/20260806095858_*.sql`), so
+ * no separate cleanup is needed here.
  */
 export async function deleteProjectAction(
   projectId: string
@@ -49,9 +36,14 @@ export async function deleteProjectAction(
     }
   }
 
-  return {
-    ok: false,
-    message:
-      "삭제 기능은 아직 준비 중이에요. 저장소 계층에 삭제 API가 추가되는 대로 열릴 예정이에요.",
+  const result = await store.deleteProject(projectId, ownerSessionId)
+  if (!result.ok) {
+    return {
+      ok: false,
+      message: "삭제하지 못했어요. 잠시 후 다시 시도해 주세요.",
+    }
   }
+
+  revalidatePath("/works")
+  return { ok: true }
 }

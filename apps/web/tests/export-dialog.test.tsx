@@ -1,10 +1,22 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { alleyEncounter } from "@previz/scene-graph/fixtures"
 import { PrevizExportError, type EncodePrevizResult } from "@previz/previz-runtime/capture"
 
 import { ExportDialog } from "@/components/studio/export-dialog"
+
+// F-PS-011 `export_started`/`export_succeeded`/`export_failed` — fired via
+// Server Actions (`@/app/studio/[projectId]/analytics-actions`), since the
+// analytics sink is server-only and this dialog runs client-side.
+const trackExportStartedActionMock = vi.fn()
+const trackExportSucceededActionMock = vi.fn()
+const trackExportFailedActionMock = vi.fn()
+vi.mock("@/app/studio/[projectId]/analytics-actions", () => ({
+  trackExportStartedAction: (...args: unknown[]) => trackExportStartedActionMock(...args),
+  trackExportSucceededAction: (...args: unknown[]) => trackExportSucceededActionMock(...args),
+  trackExportFailedAction: (...args: unknown[]) => trackExportFailedActionMock(...args),
+}))
 
 /**
  * F-PS-008 / US-PS-008 · Guide Video Export dialog. `ExportDialog` never
@@ -37,9 +49,16 @@ function makeBlob(type: string) {
 }
 
 describe("F-PS-008 · Export dialog", () => {
+  beforeEach(() => {
+    trackExportStartedActionMock.mockReset().mockResolvedValue(undefined)
+    trackExportSucceededActionMock.mockReset().mockResolvedValue(undefined)
+    trackExportFailedActionMock.mockReset().mockResolvedValue(undefined)
+  })
+
   it("F-PS-008 · 캔버스가 준비되지 않으면 내보내기 트리거가 비활성화된다", () => {
     render(
       <ExportDialog
+        projectId="p1"
         graph={graph}
         latestVersionId="v1"
         canvasReady={false}
@@ -64,6 +83,7 @@ describe("F-PS-008 · Export dialog", () => {
     const user = userEvent.setup()
     render(
       <ExportDialog
+        projectId="p1"
         graph={graph}
         latestVersionId="v1"
         canvasReady={true}
@@ -122,6 +142,7 @@ describe("F-PS-008 · Export dialog", () => {
     const user = userEvent.setup()
     render(
       <ExportDialog
+        projectId="p1"
         graph={graph}
         latestVersionId="v1"
         canvasReady={true}
@@ -166,6 +187,7 @@ describe("F-PS-008 · Export dialog", () => {
     const user = userEvent.setup()
     render(
       <ExportDialog
+        projectId="p1"
         graph={graph}
         latestVersionId="v1"
         canvasReady={true}
@@ -201,6 +223,7 @@ describe("F-PS-008 · Export dialog", () => {
     const user = userEvent.setup()
     render(
       <ExportDialog
+        projectId="p1"
         graph={graph}
         latestVersionId="v1"
         canvasReady={true}
@@ -241,6 +264,7 @@ describe("F-PS-008 · Export dialog", () => {
     const user = userEvent.setup()
     const { rerender } = render(
       <ExportDialog
+        projectId="p1"
         graph={graph}
         latestVersionId="v1"
         canvasReady={true}
@@ -254,6 +278,7 @@ describe("F-PS-008 · Export dialog", () => {
 
     rerender(
       <ExportDialog
+        projectId="p1"
         graph={graph}
         latestVersionId="v2"
         canvasReady={true}
@@ -266,5 +291,146 @@ describe("F-PS-008 · Export dialog", () => {
         "장면이 그 사이 수정돼서 이 파일은 더 이상 최신 버전이 아니에요. 다시 내보내 주세요."
       )
     ).toBeInTheDocument()
+  })
+})
+
+describe("F-PS-011 · Export dialog analytics", () => {
+  beforeEach(() => {
+    trackExportStartedActionMock.mockReset().mockResolvedValue(undefined)
+    trackExportSucceededActionMock.mockReset().mockResolvedValue(undefined)
+    trackExportFailedActionMock.mockReset().mockResolvedValue(undefined)
+  })
+
+  it("F-PS-011 · clicking 내보내기 시작 fires export_started with projectId and the pinned version id", async () => {
+    const requestExport = vi.fn(() => new Promise<EncodePrevizResult>(() => {})) // never resolves — only "started" matters here
+    const user = userEvent.setup()
+    render(
+      <ExportDialog projectId="p1" graph={graph} latestVersionId="v1" canvasReady={true} requestExport={requestExport} />
+    )
+
+    await user.click(screen.getByRole("button", { name: /MP4로 내보내기/ }))
+    await user.click(await screen.findByRole("button", { name: "내보내기 시작" }))
+
+    expect(trackExportStartedActionMock).toHaveBeenCalledWith("p1", "v1")
+  })
+
+  it("F-PS-011 · a successful export fires export_succeeded with the real file size and the scene's duration_s", async () => {
+    const blob = makeBlob("video/mp4")
+    const requestExport = vi.fn(
+      async (): Promise<EncodePrevizResult> => ({
+        format: "mp4",
+        blob,
+        sidecar: {
+          graphId: graph.id,
+          fps: graph.meta.fps,
+          width: 1080,
+          height: 1920,
+          totalFrames: 1,
+          durationSec: graph.meta.totalDurationSec,
+          format: "mp4",
+          codec: "avc1.640028",
+          actors: [],
+        },
+      })
+    )
+
+    const user = userEvent.setup()
+    render(
+      <ExportDialog projectId="p1" graph={graph} latestVersionId="v1" canvasReady={true} requestExport={requestExport} />
+    )
+
+    await user.click(screen.getByRole("button", { name: /MP4로 내보내기/ }))
+    await user.click(await screen.findByRole("button", { name: "내보내기 시작" }))
+    await screen.findByText("MP4(H.264)로 내보냈어요.")
+
+    expect(trackExportSucceededActionMock).toHaveBeenCalledTimes(1)
+    const succeededCall = trackExportSucceededActionMock.mock.calls[0]
+    if (!succeededCall) throw new Error("expected trackExportSucceededAction to have been called")
+    const [projectId, versionId, elapsedMs, fileSizeBytes, durationS] = succeededCall
+    expect(projectId).toBe("p1")
+    expect(versionId).toBe("v1")
+    expect(elapsedMs).toBeGreaterThanOrEqual(0)
+    expect(fileSizeBytes).toBe(blob.size)
+    expect(durationS).toBe(graph.meta.totalDurationSec)
+    expect(trackExportFailedActionMock).not.toHaveBeenCalled()
+  })
+
+  it("F-PS-011 · an encode failure fires export_failed with reason_code render_failed (mapped from encode-error)", async () => {
+    const requestExport = vi
+      .fn()
+      .mockRejectedValueOnce(new PrevizExportError("encode-error", "VideoEncoder가 오류를 보고했어요."))
+
+    const user = userEvent.setup()
+    render(
+      <ExportDialog projectId="p1" graph={graph} latestVersionId="v1" canvasReady={true} requestExport={requestExport} />
+    )
+
+    await user.click(screen.getByRole("button", { name: /MP4로 내보내기/ }))
+    await user.click(await screen.findByRole("button", { name: "내보내기 시작" }))
+    await screen.findByText("인코딩 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.")
+
+    expect(trackExportFailedActionMock).toHaveBeenCalledTimes(1)
+    const failedCall = trackExportFailedActionMock.mock.calls[0]
+    if (!failedCall) throw new Error("expected trackExportFailedAction to have been called")
+    const [projectId, versionId, elapsedMs, reasonCode] = failedCall
+    expect(projectId).toBe("p1")
+    expect(versionId).toBe("v1")
+    expect(elapsedMs).toBeGreaterThanOrEqual(0)
+    expect(reasonCode).toBe("render_failed")
+  })
+
+  it("F-PS-011 · cancelling an export never fires export_failed — a user-initiated cancel is not a failure, and ExportReasonCode has no 'cancelled' value", async () => {
+    const requestExport = vi.fn(
+      (options: { signal?: AbortSignal }) =>
+        new Promise<EncodePrevizResult>((_resolve, reject) => {
+          options.signal?.addEventListener("abort", () => {
+            reject(new PrevizExportError("cancelled", "Export was cancelled."))
+          })
+        })
+    )
+
+    const user = userEvent.setup()
+    render(
+      <ExportDialog projectId="p1" graph={graph} latestVersionId="v1" canvasReady={true} requestExport={requestExport} />
+    )
+
+    await user.click(screen.getByRole("button", { name: /MP4로 내보내기/ }))
+    await user.click(await screen.findByRole("button", { name: "내보내기 시작" }))
+    await user.click(await screen.findByRole("button", { name: "취소" }))
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "내보내기 시작" })).toBeInTheDocument())
+    expect(trackExportFailedActionMock).not.toHaveBeenCalled()
+  })
+
+  it("F-PS-011 · a fixture scene (no persisted version) never fires export analytics — there is no version_seq to attach to", async () => {
+    const requestExport = vi.fn(
+      async (): Promise<EncodePrevizResult> => ({
+        format: "mp4",
+        blob: makeBlob("video/mp4"),
+        sidecar: {
+          graphId: graph.id,
+          fps: graph.meta.fps,
+          width: 1080,
+          height: 1920,
+          totalFrames: 1,
+          durationSec: graph.meta.totalDurationSec,
+          format: "mp4",
+          codec: "avc1.640028",
+          actors: [],
+        },
+      })
+    )
+
+    const user = userEvent.setup()
+    render(
+      <ExportDialog projectId="alley-encounter" graph={graph} latestVersionId={null} canvasReady={true} requestExport={requestExport} />
+    )
+
+    await user.click(screen.getByRole("button", { name: /MP4로 내보내기/ }))
+    await user.click(await screen.findByRole("button", { name: "내보내기 시작" }))
+    await screen.findByText("MP4(H.264)로 내보냈어요.")
+
+    expect(trackExportStartedActionMock).not.toHaveBeenCalled()
+    expect(trackExportSucceededActionMock).not.toHaveBeenCalled()
   })
 })
