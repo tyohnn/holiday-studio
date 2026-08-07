@@ -60,9 +60,21 @@ materialize(draft, { id, sourcePrompt }): { graph, reports }
 ### `revise_scene`
 
 - 입력: 현재 `SceneGraph` + 사용자 발화.
-- 출력: **`PatchOp[]`만.** 전체 그래프를 다시 내게 하지 않는다.
+- 출력: **`PatchOp[]` 또는 거절.** 전체 그래프는 어느 쪽으로도 낼 수 없다.
 - 처리: `applyPatch` (원자적 적용 → normalize → clamp → validate).
 - 결과: 새 `SceneGraph` + 적용된 op 목록, 또는 롤백 + reason code.
+
+```ts
+type ReviseSceneOutput =
+  | { kind: "ops"; ops: PatchOp[] }          // 최소 1개
+  | { kind: "decline"; reasonCode: "ambiguous_revision" | "out_of_scope" | "unsupported_action"; userMessage: string };
+```
+
+**거절 채널이 왜 필요한가 (수정 이력).** 처음 이 문서는 출력을 `{ ops: PatchOp[] }` 하나로만 규정했다. 전체 그래프 재생성을 구조적으로 막는다는 목적은 맞았지만, **모델이 "이건 못 합니다"라고 말할 방법까지 함께 막아 버렸다.** `ops`가 최소 1개로 강제되므로 모델은 무슨 요청을 받든 무언가를 바꿔야 한다.
+
+그 결과 §6이 정의한 `ambiguous_revision`과 `out_of_scope`가 메시지까지 준비된 채 **도달 불가능한 코드**가 됐고, §6의 "조용한 no-op 금지"가 오히려 뒤집혔다 — 모델이 "더 극적으로"(R-05)나 "배경 음악을 추가해줘"에 대해 **아무 op이나 만들어 내는 것**이 유일하게 허용된 동작이 된다. 조용한 무응답보다 나쁘다. 사용자는 자기가 요청하지 않은 변경을 받는다.
+
+판별 유니온으로 바꾸면 최소성은 그대로 유지된다 — 어느 분기에도 그래프가 들어갈 자리가 없다 — 면서 거절이 표현 가능해진다. `revise_scene`의 실모델 스위트(RM-04 모호, RM-08 범위 밖)가 검사하는 것이 정확히 이 동작이다.
 
 전체 그래프 재생성을 금지하는 것이 `F-PS-005`의 “영향을 받는 노드만 patch” 요구를 **구조적으로** 만족시키는 방법이다. 모델에게 “나머지는 그대로 두라”고 부탁하는 방식은 지켜지지 않는다.
 
