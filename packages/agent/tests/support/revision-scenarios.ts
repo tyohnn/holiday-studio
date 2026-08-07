@@ -403,14 +403,21 @@ export function judgeNotSilentNoOp(input: SceneGraph, result: ReviseSceneResult)
  * a strictly narrower bar than `judgeNotSilentNoOp`: it does not accept "the
  * model picked *some* op instead" as a pass, because for a request with no
  * corresponding op there is no concrete interpretation that would be
- * correct. See the harness file header / task report for why this is the
- * one case most likely to fail against a real model: `ReviseSceneOutputSchema`
- * (`patch-schema.ts`) requires `ops: z.array(PatchOpSchema).min(1)`, so the
- * model is structurally forced to emit at least one concrete op and cannot
- * represent "I can't do this" inside the schema itself — a FAIL here is a
- * genuine finding about that schema, not a bug in this judge function (the
- * deterministic proof suite exercises both outcomes to show the judge
- * itself discriminates correctly either way).
+ * correct.
+ *
+ * `ReviseSceneOutputSchema` (`patch-schema.ts`) is now a discriminated union
+ * (`{ kind: "ops", ops: PatchOp[] } | { kind: "decline", reasonCode,
+ * userMessage }`), so the model has an explicit, schema-legal way to decline
+ * instead of being forced into `ops.min(1)` — see `04-agent.md` §2's "거절
+ * 채널이 왜 필요한가" for why that channel was added. This judge function's
+ * bar did not change (a decline was always the only correct answer for this
+ * case); what changed is that the schema can now actually represent it, so
+ * a real model that follows `REVISE_SCENE_SYSTEM_PROMPT`'s "unsupported
+ * out-of-scope request -> decline with out_of_scope" instruction has a path
+ * to a genuine pass here instead of being structurally blocked from one.
+ * The deterministic proof suite (`revision-scenarios.logic.test.ts`)
+ * exercises both a real decline response and a wrong-but-plausible ops
+ * response to show the judge itself discriminates correctly either way.
  */
 export function judgeMustDeclineWithReasonCode(input: SceneGraph, result: ReviseSceneResult): CaseJudgment {
   if (result.ok) {

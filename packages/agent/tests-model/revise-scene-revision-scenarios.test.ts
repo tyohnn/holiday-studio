@@ -25,11 +25,24 @@
  * the release-gate bar for the same reason `representative-prompts.test.ts`
  * reuses `02-representative-prompts.md`'s literal "8/10" for `plan_scene`:
  * consistent gate framing across both model-backed tools, not a number
- * invented for this file. One case (RM-08, "must decline with a reason
- * code") is expected to be the one most likely to miss the bar — see its
- * judge function's doc comment in `revision-scenarios.ts` for why that is a
- * genuine finding about `ReviseSceneOutputSchema`'s `ops.min(1)` constraint,
- * not a flaw in this harness.
+ * invented for this file.
+ *
+ * RM-04 (ambiguous, `judgeNotSilentNoOp`) and RM-08 (out-of-scope,
+ * `judgeMustDeclineWithReasonCode`) now judge a proper `{ kind: "decline" }`
+ * response as a pass, not just as an acceptable-but-unreachable outcome:
+ * `ReviseSceneOutputSchema` (`patch-schema.ts`) was previously `{ ops:
+ * z.array(PatchOpSchema).min(1) }`, which structurally forced the model to
+ * emit at least one concrete op for *every* request — there was no field a
+ * decline could occupy, so RM-08 in particular was expected to fail against
+ * a real model (see the prior revision of this comment, and `04-agent.md`
+ * §2's "거절 채널이 왜 필요한가"). The schema is now a discriminated union on
+ * `kind` (`"ops" | "decline"`), so a real model that follows the updated
+ * `REVISE_SCENE_SYSTEM_PROMPT` (`prompts.ts`) can decline RM-08 outright,
+ * and RM-04 with `judgeNotSilentNoOp` accepts either a grounded ops
+ * interpretation or a decline. Whether a real model actually exercises the
+ * new branch for these two cases is exactly what running this suite with
+ * `ANTHROPIC_API_KEY` set observes — this file cannot itself prove that here
+ * (see `HAS_API_KEY` below).
  */
 
 import { describe, expect, it } from "vitest"

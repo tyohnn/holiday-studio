@@ -127,15 +127,55 @@ describe("PatchOpSchema", () => {
 })
 
 describe("ReviseSceneOutputSchema", () => {
-  it("F-PS-005 · revise_scene이 그래프 전체가 아니라 PatchOp[]만 낸다 — the model's structured output shape has no field a whole SceneGraph could fit into", () => {
+  it("F-PS-005 · revise_scene의 ops 분기는 그래프 전체가 아니라 PatchOp[]만 낸다 — no field a whole SceneGraph could fit into", () => {
     const shape = ReviseSceneOutputSchema.parse({
+      kind: "ops",
       ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "close" }],
     })
-    expect(Object.keys(shape)).toEqual(["ops"])
+    expect(Object.keys(shape).sort()).toEqual(["kind", "ops"])
+  })
+
+  it("04-agent.md §2 · the decline branch has no field a whole SceneGraph could fit into either", () => {
+    const shape = ReviseSceneOutputSchema.parse({
+      kind: "decline",
+      reasonCode: "ambiguous_revision",
+      userMessage: "어떤 부분을 바꾸고 싶으신지 조금 더 말씀해 주시겠어요?",
+    })
+    expect(Object.keys(shape).sort()).toEqual(["kind", "reasonCode", "userMessage"])
+  })
+
+  it("04-agent.md §2 · accepts a decline for each of the 3 decline-eligible reason codes", () => {
+    for (const reasonCode of ["ambiguous_revision", "out_of_scope", "unsupported_action"] as const) {
+      const result = ReviseSceneOutputSchema.safeParse({
+        kind: "decline",
+        reasonCode,
+        userMessage: "설명",
+      })
+      expect(result.success).toBe(true)
+    }
+  })
+
+  it("04-agent.md §2 · rejects a decline reason code outside the 3 decline-eligible codes (e.g. structured_output_failed, which is never the model's own choice)", () => {
+    const result = ReviseSceneOutputSchema.safeParse({
+      kind: "decline",
+      reasonCode: "structured_output_failed",
+      userMessage: "설명",
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("04-agent.md §2 · rejects a decline with an empty userMessage (never a silent no-op)", () => {
+    const result = ReviseSceneOutputSchema.safeParse({
+      kind: "decline",
+      reasonCode: "out_of_scope",
+      userMessage: "",
+    })
+    expect(result.success).toBe(false)
   })
 
   it("F-PS-005 · rejects an attempt to smuggle a whole graph in under a different key", () => {
     const result = ReviseSceneOutputSchema.safeParse({
+      kind: "ops",
       graph: { id: "g1" },
       ops: [],
     })
@@ -146,7 +186,14 @@ describe("ReviseSceneOutputSchema", () => {
   })
 
   it("F-PS-005 · rejects an empty ops array (a revision must do something, never a silent no-op)", () => {
-    const result = ReviseSceneOutputSchema.safeParse({ ops: [] })
+    const result = ReviseSceneOutputSchema.safeParse({ kind: "ops", ops: [] })
+    expect(result.success).toBe(false)
+  })
+
+  it("04-agent.md §2 · rejects a response that is neither branch (no kind at all)", () => {
+    const result = ReviseSceneOutputSchema.safeParse({
+      ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "close" }],
+    })
     expect(result.success).toBe(false)
   })
 })

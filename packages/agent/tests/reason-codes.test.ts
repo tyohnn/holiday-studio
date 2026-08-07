@@ -43,6 +43,24 @@ describe("toAgentFailure", () => {
     expect(failure.userMessage).toContain("앉기")
   })
 
+  it("F-PS-005 · revise_scene decline · prefers a usable userMessageOverride over the canned message", () => {
+    const failure = toAgentFailure(
+      "out_of_scope",
+      "operator detail",
+      undefined,
+      "지금 버전에서는 사운드를 추가할 수 없어요."
+    )
+    expect(failure.userMessage).toBe("지금 버전에서는 사운드를 추가할 수 없어요.")
+  })
+
+  it("F-PS-005 · revise_scene decline · falls back to the canned message when userMessageOverride is whitespace-only or absent", () => {
+    const whitespaceOnly = toAgentFailure("out_of_scope", "operator detail", undefined, "   ")
+    const missing = toAgentFailure("out_of_scope", "operator detail")
+    const canned = toAgentFailure("out_of_scope", "operator detail").userMessage
+    expect(whitespaceOnly.userMessage).toBe(canned)
+    expect(missing.userMessage).toBe(canned)
+  })
+
   it("F-PS-002 인수 조건 · attaches ValidationIssue[] when provided, and omits it (not an empty array) when absent", () => {
     const withIssues = toAgentFailure("validation_failed", "x", [
       { code: "validation_failed", invariant: "I-6", path: ["shots", 0], message: "bad" },

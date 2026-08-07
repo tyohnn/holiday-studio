@@ -26,7 +26,7 @@ import {
   Vec3Schema,
   BeatSchema,
 } from "@previz/scene-graph"
-import type { PatchOp } from "@previz/scene-graph"
+import type { PatchOp, ReasonCode } from "@previz/scene-graph"
 
 const NudgeCameraAxisSchema = z.enum(["in", "out", "left", "right", "up", "down"])
 const NudgeActorDirectionSchema = z.enum(["left", "right", "forward", "back"])
@@ -141,14 +141,51 @@ export const PatchOpSchema = z.discriminatedUnion("op", [
 export type PatchOpInput = z.infer<typeof PatchOpSchema>
 
 /**
- * The model is never allowed to emit a whole graph — only an ops batch
- * (`04-agent.md` §2). Structured output for `revise_scene` is this wrapper
- * object, not a bare array, since top-level-array JSON schemas are poorly
- * supported by structured-output/tool-call constrained decoding.
+ * The three reason codes `revise_scene` may decline with (`04-agent.md`
+ * §2's "거절 채널이 왜 필요한가"). A strict subset of `@previz/scene-graph`'s
+ * full `ReasonCode` — `structured_output_failed`, `validation_failed`, and
+ * `dangling_reference` are never something the *model* decides; they only
+ * ever come from this package's own plumbing (a failed/malformed structured
+ * output, or a downstream `applyPatch` failure), never from the model
+ * choosing to decline. Declared as its own literal union (not reused from
+ * `ReasonCode` directly) so the schema's enum and the type stay in lockstep
+ * — `AssertExactType` below fails to typecheck if they drift.
  */
-export const ReviseSceneOutputSchema = z.object({
-  ops: z.array(PatchOpSchema).min(1),
-})
+export type ReviseSceneDeclineReasonCode = Extract<
+  ReasonCode,
+  "ambiguous_revision" | "out_of_scope" | "unsupported_action"
+>
+
+const ReviseSceneDeclineReasonCodeSchema = z.enum([
+  "ambiguous_revision",
+  "out_of_scope",
+  "unsupported_action",
+])
+
+/**
+ * The model is never allowed to emit a whole graph — only an ops batch, or a
+ * decline (`04-agent.md` §2's "거절 채널이 왜 필요한가"). A zod discriminated
+ * union on `kind` so structured-output/tool-call constrained decoding can
+ * only ever produce one branch's fields at a time: the "ops" branch has room
+ * for nothing but `PatchOp[]`, and the "decline" branch has room for nothing
+ * but a reason code + a message — **neither branch has a field a whole
+ * `SceneGraph` could fit into**, which is the structural guarantee the
+ * original ops-only design existed for and that this change must not
+ * weaken. See `revise-scene.ts` for how each branch is handled and the
+ * report for why `userMessage` prefers the model's own wording over the
+ * canned `reason-codes.ts` message when it's usable.
+ */
+export const ReviseSceneOutputSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("ops"),
+    ops: z.array(PatchOpSchema).min(1),
+  }),
+  z.object({
+    kind: z.literal("decline"),
+    reasonCode: ReviseSceneDeclineReasonCodeSchema,
+    userMessage: z.string().min(1),
+  }),
+])
 export type ReviseSceneOutput = z.infer<typeof ReviseSceneOutputSchema>
 
 // ---------------------------------------------------------------------------
@@ -166,6 +203,20 @@ type AssertExactType<A, B> =
  * Fails to typecheck if `PatchOpSchema`'s inferred type and the real
  * `PatchOp` union ever disagree — exported (not just declared) so nothing
  * can tree-shake the check away, and referenced nowhere else on purpose.
+ * This also covers the "ops" branch of `ReviseSceneOutputSchema`, which is
+ * built directly from `PatchOpSchema`.
  */
 export const assertPatchOpSchemaMatchesPatchOp: AssertExactType<PatchOpInput, PatchOp> = true
+
+/**
+ * Fails to typecheck if the "decline" branch's `reasonCode` enum and
+ * `ReviseSceneDeclineReasonCode` (itself derived from `@previz/scene-graph`'s
+ * `ReasonCode`) ever disagree — e.g. if `ReasonCode` gains or loses one of
+ * the three decline-eligible codes without this schema being updated to
+ * match.
+ */
+export const assertDeclineReasonCodeSchemaMatchesType: AssertExactType<
+  z.infer<typeof ReviseSceneDeclineReasonCodeSchema>,
+  ReviseSceneDeclineReasonCode
+> = true
 

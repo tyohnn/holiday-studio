@@ -1,9 +1,19 @@
 /**
  * `revise_scene` (`04-agent.md` §2): current `SceneGraph` + user utterance
- * -> **`PatchOp[]` only** -> `applyPatch()`. The model is structurally
- * prevented from emitting a whole graph — `ReviseSceneOutputSchema`
- * (`patch-schema.ts`) only has room for `{ ops: PatchOp[] }`, so there is
- * no field the model could put a full `SceneGraph` into even if it tried.
+ * -> **`PatchOp[]` or a decline** -> `applyPatch()`. The model is
+ * structurally prevented from emitting a whole graph either way —
+ * `ReviseSceneOutputSchema` (`patch-schema.ts`) is a discriminated union on
+ * `kind`, and neither the `"ops"` branch (`PatchOp[]`) nor the `"decline"`
+ * branch (`reasonCode` + `userMessage`) has a field a full `SceneGraph`
+ * could fit into.
+ *
+ * The decline branch exists because `ops.min(1)` alone left the model no
+ * way to say "I can't do this" — every request, however out-of-scope or
+ * ambiguous, had to become *some* op (`04-agent.md` §2's "거절 채널이 왜
+ * 필요한가"). A decline maps to the same `AgentFailure` shape every other
+ * `revise_scene` failure uses (`reason-codes.ts`), so callers handle it
+ * exactly like a validation/dangling-reference failure: roll back to the
+ * existing graph, no version-producing side effect, show `userMessage`.
  *
  * Unlike `plan_scene`, there is no repair pass here: `F-PS-005`'s state
  * machine (`docs/specs/features.md`) is "입력, interpreting, validating,
@@ -24,7 +34,7 @@ import {
   type PatchOp,
   type SceneGraph,
 } from "@previz/scene-graph"
-import { ReviseSceneOutputSchema } from "./patch-schema"
+import { ReviseSceneOutputSchema, type ReviseSceneOutput } from "./patch-schema"
 import { getDefaultModel } from "./model"
 import { toAgentFailure, type AgentFailure } from "./reason-codes"
 import { REVISE_SCENE_SYSTEM_PROMPT } from "./prompts"
@@ -75,14 +85,14 @@ export async function reviseScene(input: ReviseSceneInput): Promise<ReviseSceneR
     `Current scene graph (JSON):\n${describeGraphForPrompt(input.graph)}\n\n` +
     `User request: ${input.utterance}`
 
-  let ops: PatchOp[]
+  let output: ReviseSceneOutput
   try {
     const result = await agent.stream({
       prompt,
       output: Output.object({ schema: ReviseSceneOutputSchema }),
       writable: input.writable,
     })
-    ops = result.output.ops
+    output = result.output
   } catch (error) {
     return {
       ok: false,
@@ -93,6 +103,22 @@ export async function reviseScene(input: ReviseSceneInput): Promise<ReviseSceneR
     }
   }
 
+  if (output.kind === "decline") {
+    // No `applyPatch` call, so no version-producing side effect — the
+    // existing graph is untouched and returned by neither branch (see this
+    // file's header, "roll back to the existing graph").
+    return {
+      ok: false,
+      ...toAgentFailure(
+        output.reasonCode,
+        `model declined the revision (reasonCode=${output.reasonCode}): ${output.userMessage}`,
+        undefined,
+        output.userMessage
+      ),
+    }
+  }
+
+  const ops: PatchOp[] = output.ops
   const patched = applyPatch(input.graph, ops)
   if (!patched.ok) {
     return { ok: false, ...toAgentFailure(patched.reason, patched.message, patched.issues) }

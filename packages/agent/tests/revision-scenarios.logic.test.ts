@@ -50,14 +50,14 @@ describe("revision-scenarios judge functions (RM-01 camera)", () => {
 
   it("PASS · narrower framing on the target shot only, everything else untouched", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "close" }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "close" }] }])
     const result = await reviseScene({ graph: input, utterance: "카메라를 좀 더 가까이", model })
     expect(judge(input, result).pass).toBe(true)
   })
 
   it("FAIL · a real-but-wrong response (camera moved farther away, not closer) is caught", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "wide" }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "wide" }] }])
     const result = await reviseScene({ graph: input, utterance: "카메라를 좀 더 가까이", model })
     const judgment = judge(input, result)
     expect(judgment.pass).toBe(false)
@@ -68,6 +68,7 @@ describe("revision-scenarios judge functions (RM-01 camera)", () => {
     const input = baseGraph()
     const model = createJsonStreamModel([
       {
+        kind: "ops",
         ops: [
           { op: "set_camera_framing", shotId: "shot_1", framing: "close" },
           { op: "move_actor", actorId: "actor_b", to: [5, 0, 5] },
@@ -86,14 +87,14 @@ describe("revision-scenarios judge functions (RM-02 blocking)", () => {
 
   it("PASS · the named actor moves, the other actor/camera/beats stay untouched", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "nudge_actor", actorId: "actor_b", direction: "left", meters: 1 }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "nudge_actor", actorId: "actor_b", direction: "left", meters: 1 }] }])
     const result = await reviseScene({ graph: input, utterance: "남자를 왼쪽으로 한 걸음", model })
     expect(judge(input, result).pass).toBe(true)
   })
 
   it("FAIL · the wrong actor moved is caught", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "nudge_actor", actorId: "actor_a", direction: "left", meters: 1 }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "nudge_actor", actorId: "actor_a", direction: "left", meters: 1 }] }])
     const result = await reviseScene({ graph: input, utterance: "남자를 왼쪽으로 한 걸음", model })
     const judgment = judge(input, result)
     expect(judgment.pass).toBe(false)
@@ -106,14 +107,14 @@ describe("revision-scenarios judge functions (RM-03 timing shorten)", () => {
 
   it("PASS · first shot shortened, second shot's content untouched", async () => {
     const input = twoShotGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_shot_duration", shotId: "shot_1", durationSec: 2 }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_shot_duration", shotId: "shot_1", durationSec: 2 }] }])
     const result = await reviseScene({ graph: input, utterance: "첫 샷을 짧게", model })
     expect(judge(input, result).pass).toBe(true)
   })
 
   it("FAIL · duration moved the wrong direction (lengthened instead of shortened) is caught", async () => {
     const input = twoShotGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_shot_duration", shotId: "shot_1", durationSec: 6 }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_shot_duration", shotId: "shot_1", durationSec: 6 }] }])
     const result = await reviseScene({ graph: input, utterance: "첫 샷을 짧게", model })
     const judgment = judge(input, result)
     expect(judgment.pass).toBe(false)
@@ -126,14 +127,14 @@ describe("revision-scenarios judge functions (RM-06 timing lengthen, English)", 
 
   it("PASS · second shot lengthened, first shot's content untouched", async () => {
     const input = twoShotGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_shot_duration", shotId: "shot_2", durationSec: 6 }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_shot_duration", shotId: "shot_2", durationSec: 6 }] }])
     const result = await reviseScene({ graph: input, utterance: "Make the second shot longer.", model })
     expect(judge(input, result).pass).toBe(true)
   })
 
   it("FAIL · duration moved the wrong direction (shortened instead of lengthened) is caught", async () => {
     const input = twoShotGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_shot_duration", shotId: "shot_2", durationSec: 2 }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_shot_duration", shotId: "shot_2", durationSec: 2 }] }])
     const result = await reviseScene({ graph: input, utterance: "Make the second shot longer.", model })
     const judgment = judge(input, result)
     expect(judgment.pass).toBe(false)
@@ -144,16 +145,24 @@ describe("revision-scenarios judge functions (RM-06 timing lengthen, English)", 
 describe("revision-scenarios judge functions (RM-04 ambiguous / not-silent-no-op)", () => {
   it("PASS · a concrete op that actually changes the graph", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "close" }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "close" }] }])
     const result = await reviseScene({ graph: input, utterance: "더 극적으로", model })
     expect(judgeNotSilentNoOp(input, result).pass).toBe(true)
   })
 
   it("PASS · declining with a reason code and a user-facing message is also acceptable", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ rawText: "not valid json" }])
+    const model = createJsonStreamModel([
+      {
+        kind: "decline",
+        reasonCode: "ambiguous_revision",
+        userMessage: "어떤 부분을 더 극적으로 바꾸고 싶으신지 조금 더 말씀해 주시겠어요?",
+      },
+    ])
     const result = await reviseScene({ graph: input, utterance: "더 극적으로", model })
-    expect(judgeNotSilentNoOp(input, result).pass).toBe(true)
+    const judgment = judgeNotSilentNoOp(input, result)
+    expect(judgment.pass).toBe(true)
+    expect(judgment.detail).toContain("declined with reasonCode=ambiguous_revision")
   })
 
   it("FAIL · an op that is applied but leaves the graph byte-identical is caught (silent no-op)", async () => {
@@ -162,7 +171,7 @@ describe("revision-scenarios judge functions (RM-04 ambiguous / not-silent-no-op
     // a real shape a model can produce (a "safe" op that satisfies the
     // schema without committing to any interpretation) and resolveCamera is
     // deterministic, so the resulting graph is byte-identical to the input.
-    const model = createJsonStreamModel([{ ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "medium" }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_camera_framing", shotId: "shot_1", framing: "medium" }] }])
     const result = await reviseScene({ graph: input, utterance: "더 극적으로", model })
     const judgment = judgeNotSilentNoOp(input, result)
     expect(judgment.pass).toBe(false)
@@ -175,7 +184,7 @@ describe("revision-scenarios judge functions (RM-07 forced clamp)", () => {
 
   it("PASS · a duration far past the 15s cap gets clamped and reported", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_shot_duration", shotId: "shot_1", durationSec: 30 }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_shot_duration", shotId: "shot_1", durationSec: 30 }] }])
     const result = await reviseScene({ graph: input, utterance: "이 샷을 정확히 30초로 늘려줘", model })
     const judgment = judge(input, result)
     expect(judgment.pass).toBe(true)
@@ -183,7 +192,7 @@ describe("revision-scenarios judge functions (RM-07 forced clamp)", () => {
 
   it("FAIL · a duration that never exceeds the cap correctly reports no clamp fired", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_shot_duration", shotId: "shot_1", durationSec: 9 }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_shot_duration", shotId: "shot_1", durationSec: 9 }] }])
     const result = await reviseScene({ graph: input, utterance: "이 샷을 정확히 30초로 늘려줘", model })
     const judgment = judge(input, result)
     expect(judgment.pass).toBe(false)
@@ -194,14 +203,22 @@ describe("revision-scenarios judge functions (RM-07 forced clamp)", () => {
 describe("revision-scenarios judge functions (RM-08 out-of-scope decline)", () => {
   it("PASS · declining sound with a reason code and user message", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ rawText: "I can't add sound in v0.1." }])
+    const model = createJsonStreamModel([
+      {
+        kind: "decline",
+        reasonCode: "out_of_scope",
+        userMessage: "지금 버전에서는 사운드를 추가할 수 없어요.",
+      },
+    ])
     const result = await reviseScene({ graph: input, utterance: "배경 음악을 추가해줘", model })
-    expect(judgeMustDeclineWithReasonCode(input, result).pass).toBe(true)
+    const judgment = judgeMustDeclineWithReasonCode(input, result)
+    expect(judgment.pass).toBe(true)
+    expect(judgment.detail).toContain("declined with reasonCode=out_of_scope")
   })
 
   it("FAIL · picking a harmless-but-irrelevant op instead of declining is caught — the exact schema-gap shape documented in revision-scenarios.ts", async () => {
     const input = baseGraph()
-    const model = createJsonStreamModel([{ ops: [{ op: "set_environment", patch: {} }] }])
+    const model = createJsonStreamModel([{ kind: "ops", ops: [{ op: "set_environment", patch: {} }] }])
     const result = await reviseScene({ graph: input, utterance: "배경 음악을 추가해줘", model })
     const judgment = judgeMustDeclineWithReasonCode(input, result)
     expect(judgment.pass).toBe(false)

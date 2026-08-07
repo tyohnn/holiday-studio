@@ -55,16 +55,32 @@ const USER_MESSAGES: Record<ReasonCode, string> = {
  * — every failure path in `plan-scene.ts`/`revise-scene.ts` goes through
  * here so no path can accidentally return a reason code with no matching
  * user sentence (US-PS-004/005: "무응답 금지").
+ *
+ * `userMessageOverride` exists for `revise_scene`'s `decline` outcome
+ * (`04-agent.md` §2): when the *model itself* explains why it's declining
+ * (e.g. "사운드는 아직 지원하지 않아요, 카메라나 배우 동작을 조정해 볼까요?"),
+ * that explanation is specific to the user's actual request in a way the
+ * generic canned sentence below can't be — the model can name the concrete
+ * thing it can't do and, when relevant, suggest an alternative, exactly what
+ * `04-agent.md` §6 asks for ("되묻거나, 적용한 해석을 명시한다" /
+ * "가장 가까운 해석을 제안한다"). So the override is preferred *when
+ * usable* (non-empty after trimming — `z.string().min(1)` alone doesn't
+ * rule out a whitespace-only string). If the model returns nothing usable,
+ * this falls back to the canned message so `userMessage` is never empty
+ * (US-PS-004/005) and every reason code still has a guaranteed, reviewed
+ * Korean sentence behind it.
  */
 export function toAgentFailure(
   reasonCode: ReasonCode,
   operatorMessage: string,
-  issues?: ValidationIssue[]
+  issues?: ValidationIssue[],
+  userMessageOverride?: string
 ): AgentFailure {
+  const trimmedOverride = userMessageOverride?.trim()
   return {
     reasonCode,
     operatorMessage,
-    userMessage: USER_MESSAGES[reasonCode],
+    userMessage: trimmedOverride && trimmedOverride.length > 0 ? trimmedOverride : USER_MESSAGES[reasonCode],
     ...(issues && issues.length > 0 ? { issues } : {}),
   }
 }
