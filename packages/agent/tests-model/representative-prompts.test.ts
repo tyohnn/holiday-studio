@@ -4,7 +4,7 @@
  * model. This is the "모델 층" — slow, costs money, non-deterministic — so
  * it is intentionally NOT part of `vitest.config.ts` / the default `test`
  * task. Run it explicitly with `pnpm test:model`; it skips itself entirely
- * when no `ANTHROPIC_API_KEY` is configured, so CI's default `test` run
+ * when no AI Gateway credential is configured, so CI's default `test` run
  * (and even an explicit `test:model` run in an environment with no key)
  * never depends on network access.
  *
@@ -34,7 +34,14 @@ function readEnvVar(name: string): string | undefined {
   return runtime.process?.env?.[name]
 }
 
-const HAS_API_KEY = Boolean(readEnvVar("ANTHROPIC_API_KEY"))
+/**
+ * Routing goes through the Vercel AI Gateway (`src/model.ts`), which accepts
+ * either a static `AI_GATEWAY_API_KEY` or the `VERCEL_OIDC_TOKEN` that
+ * `vercel env pull` writes — so either one is enough to run this suite.
+ */
+const HAS_API_KEY = Boolean(
+  readEnvVar("AI_GATEWAY_API_KEY") ?? readEnvVar("VERCEL_OIDC_TOKEN")
+)
 
 type RepresentativePrompt = { id: string; prompt: string; expectsClamp?: boolean }
 

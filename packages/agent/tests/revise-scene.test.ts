@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { wrapLanguageModel, extractJsonMiddleware } from "ai"
 import { materialize, type SceneDraft, type SceneGraph } from "@previz/scene-graph"
 import { reviseScene } from "../src/revise-scene"
 import { createJsonStreamModel } from "./support/mock-model"
@@ -52,6 +53,36 @@ describe("reviseScene", () => {
     expect(result.graph.shots[0]?.camera.framing).toBe("close")
   })
 
+  /**
+   * Same bug class as `plan-scene.test.ts`'s fenced-JSON test — the
+   * configured model wraps structured output in a markdown code fence, and
+   * `reviseScene` has *no* repair pass (see this file's header), so a fenced
+   * response fails every single time rather than sometimes. This is the
+   * `revise_scene` counterpart to that guard: wraps its own mock model with
+   * `wrapLanguageModel({ model, middleware: extractJsonMiddleware() })` —
+   * the same call `getDefaultModel()` makes for the default model — so the
+   * fix mechanism is exercised deterministically rather than relying on a
+   * live model to reproduce fencing on demand. See the report for the
+   * captured failing output with the wrap removed.
+   */
+  it("F-PS-005 · 모델이 마크다운 코드펜스로 감싼 JSON을 반환해도 성공한다", async () => {
+    const graph = baseGraph()
+    const shotId = graph.shots[0]?.id
+    if (!shotId) throw new Error("fixture has no shots")
+
+    const ops = { kind: "ops" as const, ops: [{ op: "set_camera_framing", shotId, framing: "close" }] }
+    const fenced = "```json\n" + JSON.stringify(ops) + "\n```"
+    const rawModel = createJsonStreamModel([{ rawText: fenced }])
+    const model = wrapLanguageModel({ model: rawModel, middleware: extractJsonMiddleware() })
+
+    const result = await reviseScene({ graph, utterance: "카메라를 좀 더 가까이", model })
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.appliedOps).toEqual([{ op: "set_camera_framing", shotId, framing: "close" }])
+    expect(result.graph.shots[0]?.camera.framing).toBe("close")
+  })
+
   it("R-01 최소성 · 카메라만 고친 patch는 actors/props/beats를 바이트 단위로 그대로 둔다", async () => {
     const graph = baseGraph()
     const shotId = graph.shots[0]?.id
@@ -82,6 +113,38 @@ describe("reviseScene", () => {
     expect(result.userMessage.length).toBeGreaterThan(0)
     // The input graph object itself must never be mutated by a failed (or successful) revise.
     expect(graph).toEqual(baseGraph())
+  })
+
+  /**
+   * Found by the live model run (`deepseek/deepseek-v4-flash-0731`, RM-06):
+   * `agent.stream()` can resolve *without throwing* and still leave
+   * `result.output` undefined when the model's text parses as JSON but does
+   * not match `ReviseSceneOutputSchema`. `reviseScene` read `output.kind`
+   * unguarded and died with
+   *
+   *     TypeError: Cannot read properties of undefined (reading 'kind')
+   *         at reviseScene src/revise-scene.ts:106
+   *
+   * A crash, not a reason code — which breaks `01-scene-graph.md` §6's "어떤
+   * 경로로도 조용한 no-op으로 끝나지 않는다" contract in the worst way: the
+   * caller gets an exception instead of a user-facing Korean message, so the
+   * Studio shows a dead screen rather than an explanation.
+   */
+  it("F-PS-005 · 스키마에 맞지 않는 출력이 예외가 아니라 structured_output_failed로 끝난다", async () => {
+    const graph = baseGraph()
+    // An empty completion is the exact shape that produces `output ===
+    // undefined` *without* throwing — verified against the installed SDK:
+    // whitespace, prose, a bare array and truncated JSON all throw
+    // ("No object generated: …") and are caught by the try/catch already;
+    // only a zero-length response slips through as undefined.
+    const model = createJsonStreamModel([{ rawText: "" }])
+
+    const result = await reviseScene({ graph, utterance: "카메라 가까이", model })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.reasonCode).toBe("structured_output_failed")
+    expect(result.userMessage.length).toBeGreaterThan(0)
   })
 
   it("F-PS-005 · structured output이 파싱조차 안 되면 structured_output_failed을 낸다", async () => {

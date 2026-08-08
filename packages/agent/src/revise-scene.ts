@@ -85,7 +85,7 @@ export async function reviseScene(input: ReviseSceneInput): Promise<ReviseSceneR
     `Current scene graph (JSON):\n${describeGraphForPrompt(input.graph)}\n\n` +
     `User request: ${input.utterance}`
 
-  let output: ReviseSceneOutput
+  let output: ReviseSceneOutput | undefined
   try {
     const result = await agent.stream({
       prompt,
@@ -99,6 +99,28 @@ export async function reviseScene(input: ReviseSceneInput): Promise<ReviseSceneR
       ...toAgentFailure(
         "structured_output_failed",
         error instanceof Error ? error.message : String(error)
+      ),
+    }
+  }
+
+  // `output` is typed as always-present but is not: an **empty** completion
+  // resolves `stream()` successfully and leaves it `undefined`. Verified
+  // against the installed SDK — whitespace, prose, a bare array and truncated
+  // JSON all throw ("No object generated: …") and land in the catch above;
+  // only a zero-length response slips through here.
+  //
+  // Found by a live run (`deepseek/deepseek-v4-flash-0731`, RM-06), where
+  // reading `output.kind` unguarded threw `TypeError: Cannot read properties
+  // of undefined`. A thrown TypeError is the one outcome `01-scene-graph.md`
+  // §6 rules out entirely: the caller gets an exception instead of a reason
+  // code and a Korean sentence, so the Studio shows a dead screen rather than
+  // an explanation.
+  if (output === undefined) {
+    return {
+      ok: false,
+      ...toAgentFailure(
+        "structured_output_failed",
+        "model returned an empty completion — no structured output was produced"
       ),
     }
   }

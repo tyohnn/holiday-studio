@@ -22,6 +22,39 @@ export type {
   ReviseSceneFailure,
 } from "./revise-scene"
 
+export { reviseSceneAgentic, MAX_STEPS } from "./revise-agent"
+export type { LoopUsage } from "./revise-agent"
+export type {
+  ReviseSceneAgenticInput,
+  ReviseSceneAgenticResult,
+  ReviseSceneAgenticSuccess,
+  ReviseSceneAgenticFailure,
+} from "./revise-agent"
+
+export { createSceneSession } from "./session"
+export type {
+  SceneSession,
+  SceneSessionTools,
+  SessionResult,
+  SessionDecline,
+  ReadGraphOutput,
+  ApplyOpsOutput,
+} from "./session"
+
+export {
+  inspectScene,
+  inspectSceneTool,
+  checkFraming,
+  checkFramingTool,
+} from "./observe"
+export type {
+  SceneInspection,
+  InspectedActor,
+  InspectedProp,
+  InspectedShot,
+  FramingCheck,
+} from "./observe"
+
 export { toAgentFailure } from "./reason-codes"
 export type { AgentFailure } from "./reason-codes"
 
@@ -30,4 +63,8 @@ export type { PatchOpInput, ReviseSceneOutput } from "./patch-schema"
 
 export { DEFAULT_MODEL_ID, resolveModelId, getDefaultModel } from "./model"
 
-export { PLAN_SCENE_SYSTEM_PROMPT, REVISE_SCENE_SYSTEM_PROMPT } from "./prompts"
+export {
+  PLAN_SCENE_SYSTEM_PROMPT,
+  REVISE_SCENE_SYSTEM_PROMPT,
+  REVISE_AGENT_SYSTEM_PROMPT,
+} from "./prompts"
