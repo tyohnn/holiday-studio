@@ -36,6 +36,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# ...except the placeholder-only templates, which are meant to be committed.
+# Real values live in `.env.local` / `.env.test`, which the rule above still
+# catches.
+!.env.example
 
 # vercel
 .vercel
