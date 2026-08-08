@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest"
 import { render, screen, waitFor } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { setupUser } from "./setup/user-event"
 
 import { ShareDialog } from "@/components/studio/share-dialog"
 
@@ -42,7 +42,7 @@ describe("F-PS-009 · Share dialog", () => {
 
   it("F-PS-009 · 다이얼로그를 여는 것만으로는 아무것도 공유되지 않는다 — 명시적 클릭 후에만 createShareAction이 호출된다", async () => {
     createShareActionMock.mockResolvedValue({ ok: true, token: "tok_abc123" })
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ShareDialog projectId="p1" latestVersionId="v1" readOnly={false} />)
 
     await user.click(screen.getByRole("button", { name: /링크 공유/ }))
@@ -57,8 +57,8 @@ describe("F-PS-009 · Share dialog", () => {
 
   it("F-PS-009 · 생성된 링크는 /s/[token] 형태이고 복사 버튼이 동작한다", async () => {
     createShareActionMock.mockResolvedValue({ ok: true, token: "tok_xyz" })
-    const user = userEvent.setup()
-    // `userEvent.setup()` installs its own `navigator.clipboard` stub (for
+    const user = setupUser()
+    // `setupUser()` installs its own `navigator.clipboard` stub (for
     // its own `user.copy()`/`.paste()` APIs) — a *new* stub object per
     // `setup()` call — so the spy has to attach to *that* object, after
     // `setup()` has run, not to a mock assigned beforehand (which setup()
@@ -81,7 +81,7 @@ describe("F-PS-009 · Share dialog", () => {
   it("F-PS-009 · 링크를 비활성화하면 revokeShareAction이 호출되고 private 상태로 돌아간다", async () => {
     createShareActionMock.mockResolvedValue({ ok: true, token: "tok_revoke_me" })
     revokeShareActionMock.mockResolvedValue({ ok: true })
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ShareDialog projectId="p1" latestVersionId="v1" readOnly={false} />)
 
     await user.click(screen.getByRole("button", { name: /링크 공유/ }))
@@ -101,7 +101,7 @@ describe("F-PS-009 · Share dialog", () => {
       ok: false,
       message: "공유 링크를 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
     })
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ShareDialog projectId="p1" latestVersionId="v1" readOnly={false} />)
 
     await user.click(screen.getByRole("button", { name: /링크 공유/ }))

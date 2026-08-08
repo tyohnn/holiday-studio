@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { describe, expect, it } from "vitest"
 import { render, screen } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { setupUser } from "./setup/user-event"
 import { alleyEncounter } from "@previz/scene-graph/fixtures"
 import type { Shot } from "@previz/scene-graph"
 
@@ -71,7 +71,7 @@ const shots = alleyEncounter.shots // 3 shots, 3s each, 9s total
 
 describe("F-PS-004 / US-PS-003 · Shot Timeline", () => {
   it("F-PS-004 · shot segment buttons are keyboard-reachable, show visible focus, and jump the cursor/shot/time readout in sync", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ShotTimelineHarness shots={shots} />)
 
     const shotButtons = screen.getAllByRole("button", { name: /로 이동/ })
@@ -96,7 +96,7 @@ describe("F-PS-004 / US-PS-003 · Shot Timeline", () => {
   })
 
   it("F-PS-004 · the scrub slider is keyboard-operable and keeps the shot/time readout synchronized", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ShotTimelineHarness shots={shots} />)
 
     // `findByRole` (not `getByRole`): Base UI's Slider thumb starts
@@ -116,7 +116,7 @@ describe("F-PS-004 / US-PS-003 · Shot Timeline", () => {
   })
 
   it("F-PS-004 · play/pause/restart are keyboard-operable with visible focus, and reflect state via the accessible name", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ShotTimelineHarness shots={shots} />)
 
     const playButton = screen.getByRole("button", { name: "재생" })
@@ -152,7 +152,7 @@ describe("F-PS-004 / US-PS-003 · Shot Timeline", () => {
   })
 
   it("F-PS-004 · playing past the end allows replay from the start (US-PS-003)", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ShotTimelineHarness shots={shots} />)
 
     await user.click(screen.getByText("(test harness) simulate reaching the end"))

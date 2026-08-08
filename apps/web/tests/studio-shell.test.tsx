@@ -1,7 +1,7 @@
 import { forwardRef } from "react"
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { setupUser } from "./setup/user-event"
 import { alleyEncounter } from "@previz/scene-graph/fixtures"
 
 import { StudioShell } from "@/components/studio/studio-shell"
@@ -85,7 +85,7 @@ describe("F-PS-011 · preview_played wiring (StudioShell)", () => {
   })
 
   it("F-PS-011 · pressing play fires preview_played with action:play and the current shot index", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<StudioShell projectId="project-1" source={STORED_SOURCE} />)
 
     await user.click(screen.getByRole("button", { name: "재생" }))
@@ -94,7 +94,7 @@ describe("F-PS-011 · preview_played wiring (StudioShell)", () => {
   })
 
   it("F-PS-011 · restart fires preview_played with action:restart and shot_index 0", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<StudioShell projectId="project-1" source={STORED_SOURCE} />)
 
     await user.click(screen.getByRole("button", { name: "처음부터 다시 재생" }))
@@ -103,7 +103,7 @@ describe("F-PS-011 · preview_played wiring (StudioShell)", () => {
   })
 
   it("F-PS-011 · scrubbing to a shot segment fires preview_played with action:scrub and the target shot's index", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<StudioShell projectId="project-1" source={STORED_SOURCE} />)
 
     const shotButtons = screen.getAllByRole("button", { name: /로 이동/ })
@@ -120,7 +120,7 @@ describe("F-PS-011 · preview_played wiring (StudioShell)", () => {
   })
 
   it("F-PS-011 · a read-only fixture scene never fires preview_played (no real project_id to attach it to)", async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<StudioShell projectId="alley-encounter" source={FIXTURE_SOURCE} />)
 
     await user.click(screen.getByRole("button", { name: "재생" }))

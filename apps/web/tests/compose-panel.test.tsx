@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { render, screen, waitFor } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { setupUser } from "./setup/user-event"
 
 import { EXAMPLE_PROMPTS } from "@/lib/example-prompts"
 
@@ -39,6 +39,25 @@ vi.mock("workflow/api", () => ({
   start: (...args: unknown[]) => startMock(...args),
 }))
 
+/**
+ * `@/lib/studio/scene-workflow` sits below the action too — it is the durable
+ * workflow the action *starts*, and the validation paths this suite exercises
+ * (empty / whitespace-only submits) never reach it. Mocking it is the same
+ * policy as the mocks above, applied to the one module the policy had missed.
+ *
+ * It also matters for cost: unmocked, this import pulls `@previz/agent` and
+ * its whole tool/zod/scene-graph subtree into every render in this file.
+ * Measured after the agentic loop landed, that pushed the file from 1.23s to
+ * 1.65s of test time in isolation and made it exceed Vitest's 5s default
+ * under full-suite parallel load (6/6 runs failed with "Test timed out in
+ * 5000ms"). Cutting a subtree the tests never exercise removes real work,
+ * rather than hiding the slowness behind a larger timeout.
+ */
+vi.mock("@/lib/studio/scene-workflow", () => ({
+  generateSceneWorkflow: vi.fn(),
+  reviseSceneWorkflow: vi.fn(),
+}))
+
 const redirectMock = vi.fn((url: string) => {
   // Mirrors `next/navigation`'s real behavior close enough for this
   // suite's purposes: `redirect()` doesn't return, it always throws.
@@ -65,7 +84,7 @@ describe("F-PS-001 / US-PS-001 · Compose", () => {
 
   it("F-PS-001 · an empty submit is rejected inline with a message and a usable example, and never reaches storage", async () => {
     const { ComposePanel } = await import("@/components/compose/compose-panel")
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ComposePanel />)
 
     await user.click(screen.getByRole("button", { name: /생성하기/ }))
@@ -88,7 +107,7 @@ describe("F-PS-001 / US-PS-001 · Compose", () => {
 
   it("F-PS-001 · a whitespace-only submit is rejected the same as an empty one", async () => {
     const { ComposePanel } = await import("@/components/compose/compose-panel")
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ComposePanel />)
 
     const textarea = screen.getByRole("textbox", { name: "장면 설명" })
@@ -102,7 +121,7 @@ describe("F-PS-001 / US-PS-001 · Compose", () => {
 
   it("F-PS-001 · an example chip fills the textarea without auto-submitting", async () => {
     const { ComposePanel } = await import("@/components/compose/compose-panel")
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ComposePanel />)
 
     const firstExample = EXAMPLE_PROMPTS[0]!
@@ -119,7 +138,7 @@ describe("F-PS-001 / US-PS-001 · Compose", () => {
 
   it("F-PS-001 · the primary submit control is keyboard-reachable and keyboard-activatable", async () => {
     const { ComposePanel } = await import("@/components/compose/compose-panel")
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ComposePanel />)
 
     const submitButton = screen.getByRole("button", { name: /생성하기/ })
@@ -153,7 +172,7 @@ describe("F-PS-001 / US-PS-001 · Compose", () => {
     })
 
     const { ComposePanel } = await import("@/components/compose/compose-panel")
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<ComposePanel />)
 
     const textarea = screen.getByRole("textbox", { name: "장면 설명" })
