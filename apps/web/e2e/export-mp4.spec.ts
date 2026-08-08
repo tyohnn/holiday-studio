@@ -18,12 +18,12 @@ import { expect, test } from "@playwright/test"
  *
  * Skipped by default: producing a real exported .mp4 means running the
  * full pipeline (Compose → `plan_scene` agent run, needs a real
- * `ANTHROPIC_API_KEY` → Studio → Export), which this task's environment
+ * an AI Gateway credential → Studio → Export), which this task's environment
  * has neither the credentials nor the running Supabase stack for.
  *
  * To run locally:
  *   1. Get a real exported file: run the app end-to-end (`supabase start`,
- *      a real `ANTHROPIC_API_KEY`, `pnpm --filter @previz/web dev`),
+ *      a real AI Gateway credential, `pnpm --filter @previz/web dev`),
  *      generate a scene, and use Studio's Export action
  *      (`components/studio/export-dialog.tsx`) — save the downloaded
  *      `previz.mp4` somewhere on disk.

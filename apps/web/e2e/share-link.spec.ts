@@ -36,7 +36,14 @@ test.describe("F-PS-009 · unlisted share link plays for a visitor", () => {
     // reused from Studio).
     await expect(page.getByRole("region", { name: "Previz 재생" })).toBeVisible()
 
-    const playButton = page.getByRole("button", { name: "재생" })
+    // `exact: true` because Playwright's accessible-name matching is
+    // substring-based by default, and `ShotTimeline` renders two buttons
+    // whose names overlap: "재생" (play) and "처음부터 다시 재생" (restart).
+    // Without it this resolved to both and failed on strict mode — a locator
+    // bug, not a product one: the two names are perfectly distinguishable to
+    // a screen reader, and narrowing the locator changes nothing about what
+    // this test asserts.
+    const playButton = page.getByRole("button", { name: "재생", exact: true })
     await expect(playButton).toBeVisible()
     await playButton.click()
 
