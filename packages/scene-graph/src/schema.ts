@@ -202,10 +202,40 @@ export const CameraPoseSchema = z.object({
 export type CameraPose = z.infer<typeof CameraPoseSchema>
 
 /**
+ * Cumulative *manual* camera displacement, in the derived pose's own basis
+ * (§4's `nudge_camera`). Stored in meters, never in world coordinates, so it
+ * survives re-derivation: when a shot's camera is recomputed from
+ * `framing`/`move`/`subject` (because the subject moved, or the intent
+ * changed), the offset is re-applied on top of the *fresh* base pose rather
+ * than being erased.
+ *
+ * This is what lets manual adjustment and auto-tracking coexist. Before this
+ * field existed, a `nudge_camera` was baked into `camera.start` and dropped;
+ * the next patch that re-derived the same shot silently reverted the user's
+ * adjustment (see `tests/patch.test.ts`'s "manual camera offset persists
+ * across turns" suite for the measured before/after).
+ *
+ * The axes match `nudge_camera`'s exactly: `forward` is `in`/`out` along the
+ * view direction, `right` is `right`/`left` along horizontal camera-right,
+ * `up` is `up`/`down` along world +Y.
+ */
+export const CameraOffsetSchema = z.object({
+  forward: z.number(),
+  right: z.number(),
+  up: z.number(),
+})
+export type CameraOffset = z.infer<typeof CameraOffsetSchema>
+
+/**
  * `end` is required whenever `move !== "static"` (§2, "왜 framing/move와
  * CameraPose를 둘 다 저장하나"). This rule isn't one of the 12 numbered
  * invariants in §0, but it's load-bearing structure from §2, so it's
  * enforced here at the schema level rather than skipped.
+ *
+ * Storage invariant: `start`/`end` are always
+ * `resolveCamera(framing, move, subject)` **plus** `offset`. Both halves are
+ * kept so the numeric poses stay readable by the runtime/export/validator
+ * without re-deriving, while remaining fully recomputable from intent.
  */
 export const CameraSchema = z
   .object({
@@ -215,6 +245,8 @@ export const CameraSchema = z
     easing: CameraEasingSchema,
     start: CameraPoseSchema,
     end: CameraPoseSchema.optional(),
+    /** Absent means "no manual adjustment" — the poses are purely derived. */
+    offset: CameraOffsetSchema.optional(),
   })
   .superRefine((camera, ctx) => {
     if (camera.move !== "static" && !camera.end) {

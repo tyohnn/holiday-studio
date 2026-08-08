@@ -39,6 +39,7 @@ import type {
   ActorId,
   Beat,
   Camera,
+  CameraOffset,
   Environment,
   Ref,
   SceneGraph,
@@ -113,7 +114,12 @@ type Tracking = {
   dirtyShotIds: Set<string>
   /** Actors whose position or rotationY changed this patch — any shot whose subject is one of these also needs re-derivation. */
   changedActorIds: Set<ActorId>
-  /** Shots with an accumulated manual nudge to apply *after* any re-derivation (nudges are cumulative deltas, never re-derived away). */
+  /**
+   * This batch's `nudge_camera` ops, per shot. They are folded into the
+   * shot's persisted `camera.offset` (not applied to the pose directly), so
+   * that a manual adjustment survives every later re-derivation instead of
+   * living only for the duration of this call.
+   */
   nudges: Map<string, { axis: NudgeCameraAxis; meters: number }[]>
 }
 
@@ -418,14 +424,64 @@ function applyOps(
 }
 
 // ---------------------------------------------------------------------------
-// nudge_camera application (raw positional delta, applied after re-derivation)
+// Manual camera offset (§4's nudge_camera, persisted as `camera.offset`)
 // ---------------------------------------------------------------------------
 
-function applyCameraNudge(
-  pose: Camera["start"],
-  axis: NudgeCameraAxis,
-  meters: number
-) {
+/**
+ * Folds this batch's `nudge_camera` ops into the shot's existing, persisted
+ * `camera.offset`. Meters accumulate per axis; opposite nudges cancel, and an
+ * offset that cancels back to zero is dropped entirely (`undefined`) so a
+ * camera with no manual adjustment carries no `offset` field at all.
+ */
+function accumulateOffset(
+  current: CameraOffset | undefined,
+  nudges: { axis: NudgeCameraAxis; meters: number }[] | undefined
+): CameraOffset | undefined {
+  if (!nudges || nudges.length === 0) return current
+
+  const next: CameraOffset = {
+    forward: current?.forward ?? 0,
+    right: current?.right ?? 0,
+    up: current?.up ?? 0,
+  }
+  for (const { axis, meters } of nudges) {
+    switch (axis) {
+      case "in":
+        next.forward += meters
+        break
+      case "out":
+        next.forward -= meters
+        break
+      case "right":
+        next.right += meters
+        break
+      case "left":
+        next.right -= meters
+        break
+      case "up":
+        next.up += meters
+        break
+      case "down":
+        next.up -= meters
+        break
+    }
+  }
+
+  if (next.forward === 0 && next.right === 0 && next.up === 0) return undefined
+  return next
+}
+
+/**
+ * Displaces a freshly-derived pose by `offset`, in that pose's own basis:
+ * `forward` along the view direction, `right` along horizontal camera-right,
+ * `up` along world +Y — the same three axes `nudge_camera` names.
+ *
+ * The basis is computed once from the base pose (not re-derived between
+ * components), so the result is order-independent: an offset means one
+ * displacement from the derived pose, not a replay of the gesture sequence
+ * that produced it.
+ */
+function applyCameraOffset(pose: Camera["start"], offset: CameraOffset) {
   const viewDir = vecSubtract(pose.lookAt, pose.position)
   const viewLen = Math.sqrt(viewDir[0] ** 2 + viewDir[1] ** 2 + viewDir[2] ** 2)
   const forward: Vec3 =
@@ -435,34 +491,15 @@ function applyCameraNudge(
   const horizontalForward: Vec3 = [forward[0], 0, forward[2]]
   const right = rotateAroundY(horizontalForward, 90)
 
-  let delta: Vec3 = [0, 0, 0]
-  switch (axis) {
-    case "in":
-      delta = [forward[0] * meters, forward[1] * meters, forward[2] * meters]
-      break
-    case "out":
-      delta = [-forward[0] * meters, -forward[1] * meters, -forward[2] * meters]
-      break
-    case "right":
-      delta = [right[0] * meters, right[1] * meters, right[2] * meters]
-      break
-    case "left":
-      delta = [-right[0] * meters, -right[1] * meters, -right[2] * meters]
-      break
-    case "up":
-      delta = [0, meters, 0]
-      break
-    case "down":
-      delta = [0, -meters, 0]
-      break
-  }
-
   return {
     ...pose,
     position: [
-      pose.position[0] + delta[0],
-      pose.position[1] + delta[1],
-      pose.position[2] + delta[2],
+      pose.position[0] + forward[0] * offset.forward + right[0] * offset.right,
+      pose.position[1] +
+        forward[1] * offset.forward +
+        right[1] * offset.right +
+        offset.up,
+      pose.position[2] + forward[2] * offset.forward + right[2] * offset.right,
     ] as Vec3,
   }
 }
@@ -516,30 +553,50 @@ function normalize(graph: SceneGraph, tracking: Tracking): SceneGraph {
       shot.camera.subject.kind === "actor" &&
       tracking.changedActorIds.has(shot.camera.subject.ref)
 
-    let camera = shot.camera
-    if (tracking.dirtyShotIds.has(shot.id) || subjectIsChangedActor) {
-      const resolved = resolveCamera(
-        {
-          framing: shot.camera.framing,
-          move: shot.camera.move,
-          subject: shot.camera.subject,
-        },
-        graphWithTiming,
-        { startSec: shot.startSec, durationSec: shot.durationSec }
-      )
-      camera = { ...shot.camera, start: resolved.start, end: resolved.end }
-    }
-
     const nudges = tracking.nudges.get(shot.id)
-    if (nudges && nudges.length > 0) {
-      let start = camera.start
-      let end = camera.end
-      for (const { axis, meters } of nudges) {
-        start = applyCameraNudge(start, axis, meters)
-        if (end) end = applyCameraNudge(end, axis, meters)
-      }
-      camera = { ...camera, start, end }
-    }
+    const offset = accumulateOffset(shot.camera.offset, nudges)
+
+    // A shot's stored poses are always `resolveCamera(intent) + offset`
+    // (`schema.ts`'s storage invariant), so an offset may only be applied to a
+    // *freshly derived* base — applying it to `shot.camera.start`, which
+    // already has the previous offset baked in, would double it. That's why a
+    // new nudge re-derives as well, instead of displacing the current pose in
+    // place.
+    const needsRederive =
+      tracking.dirtyShotIds.has(shot.id) ||
+      subjectIsChangedActor ||
+      (nudges !== undefined && nudges.length > 0)
+
+    if (!needsRederive) return shot
+
+    const resolved = resolveCamera(
+      {
+        framing: shot.camera.framing,
+        move: shot.camera.move,
+        subject: shot.camera.subject,
+      },
+      graphWithTiming,
+      { startSec: shot.startSec, durationSec: shot.durationSec }
+    )
+
+    const start = offset
+      ? applyCameraOffset(resolved.start, offset)
+      : resolved.start
+    const end = resolved.end
+      ? offset
+        ? applyCameraOffset(resolved.end, offset)
+        : resolved.end
+      : undefined
+
+    // Spread to carry every other camera field, then explicitly delete the
+    // two optional keys when they no longer apply — an offset that cancelled
+    // back to zero, or the `end` pose a now-"static" move doesn't have.
+    // Assigning `undefined` would leave the key present and serialize it.
+    const camera: Camera = { ...shot.camera, start }
+    if (end) camera.end = end
+    else delete camera.end
+    if (offset) camera.offset = offset
+    else delete camera.offset
 
     return { ...shot, camera }
   })

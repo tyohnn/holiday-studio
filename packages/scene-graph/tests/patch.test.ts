@@ -242,3 +242,126 @@ describe("applyPatch — behavior", () => {
     )
   })
 })
+
+/**
+ * The defect this suite exists for: a `nudge_camera` used to be applied and
+ * baked into `camera.start` within a single `applyPatch` call, then thrown
+ * away — `Tracking.nudges` is created fresh per call. Any *later* patch that
+ * re-derived the same shot's camera (because the shot's subject actor moved)
+ * called `resolveCamera` from scratch and silently erased the user's manual
+ * adjustment. `patch.ts`'s own `Tracking` doc comment already claimed nudges
+ * are "cumulative deltas, never re-derived away" — true within one call,
+ * false across calls.
+ *
+ * Measured before the fix (`single-actor-monologue`, nudge in 1.5m, then
+ * `move_actor` to `[1,0,1]`): the nudged graph's camera landed on
+ * `[1, 1.6, 4]` — byte-identical to a control graph that was never nudged.
+ * The whole 1.5m adjustment was gone, with no error and no clamp report.
+ *
+ * The fix persists the adjustment as `camera.offset` (meters in the derived
+ * pose's own basis), so re-derivation recomputes the *base* pose — keeping
+ * auto-tracking — and then re-applies the offset on top.
+ */
+describe("applyPatch — manual camera offset persists across turns (F-PS-005)", () => {
+  it("F-PS-005 · 카메라 nudge가 이후 배우 이동에 의한 재파생에도 보존된다", () => {
+    const input = base()
+    const shotId = "shot_1"
+    const subject = input.shots[0]?.camera.subject
+    if (subject?.kind !== "actor") throw new Error("fixture expects an actor subject")
+    const subjectActorId = subject.ref
+
+    // Turn 1 — "카메라 좀 더 가까이"
+    const nudged = applyPatch(input, [
+      { op: "nudge_camera", shotId, axis: "in", meters: 1.5 },
+    ])
+    expect(nudged.ok).toBe(true)
+    if (!nudged.ok) return
+
+    // Turn 2 — "배우를 옮겨줘" (re-derives shot_1's camera: it frames that actor)
+    const moved = applyPatch(nudged.graph, [
+      { op: "move_actor", actorId: subjectActorId, to: [1, 0, 1] },
+    ])
+    expect(moved.ok).toBe(true)
+    if (!moved.ok) return
+
+    // Control: the same actor move on a graph that was never nudged.
+    const control = applyPatch(input, [
+      { op: "move_actor", actorId: subjectActorId, to: [1, 0, 1] },
+    ])
+    expect(control.ok).toBe(true)
+    if (!control.ok) return
+
+    const after = moved.graph.shots[0]?.camera.start.position
+    const controlPos = control.graph.shots[0]?.camera.start.position
+    expect(after).toBeDefined()
+    expect(controlPos).toBeDefined()
+    if (!after || !controlPos) return
+
+    const distance = Math.hypot(
+      after[0] - controlPos[0],
+      after[1] - controlPos[1],
+      after[2] - controlPos[2]
+    )
+    // The nudge must still be there: ~1.5m closer than the un-nudged control.
+    expect(distance).toBeGreaterThan(1.0)
+  })
+
+  it("F-PS-005 · 재파생은 base를 다시 계산하므로 자동 추적과 수동 조정이 함께 유지된다", () => {
+    const input = base()
+    const shotId = "shot_1"
+    const subject = input.shots[0]?.camera.subject
+    if (subject?.kind !== "actor") throw new Error("fixture expects an actor subject")
+    const subjectActorId = subject.ref
+
+    const nudged = applyPatch(input, [
+      { op: "nudge_camera", shotId, axis: "in", meters: 1.5 },
+    ])
+    expect(nudged.ok).toBe(true)
+    if (!nudged.ok) return
+
+    const moved = applyPatch(nudged.graph, [
+      { op: "move_actor", actorId: subjectActorId, to: [4, 0, 4] },
+    ])
+    expect(moved.ok).toBe(true)
+    if (!moved.ok) return
+
+    // Auto-tracking: the camera followed the actor, so it must NOT still be
+    // sitting where it was before the actor moved.
+    const before = nudged.graph.shots[0]?.camera.start.position
+    const after = moved.graph.shots[0]?.camera.start.position
+    expect(after).not.toEqual(before)
+
+    // And the manual adjustment is still recorded on the graph, not lost.
+    expect(moved.graph.shots[0]?.camera.offset?.forward).toBeCloseTo(1.5, 6)
+  })
+
+  it("F-PS-005 · 반대 방향 nudge는 offset을 상쇄해 원래 파생 위치로 돌아간다", () => {
+    const input = base()
+    const shotId = "shot_1"
+    const derived = input.shots[0]?.camera.start.position
+
+    const inThenOut = applyPatch(input, [
+      { op: "nudge_camera", shotId, axis: "in", meters: 1.2 },
+      { op: "nudge_camera", shotId, axis: "out", meters: 1.2 },
+    ])
+    expect(inThenOut.ok).toBe(true)
+    if (!inThenOut.ok || !derived) return
+
+    const after = inThenOut.graph.shots[0]?.camera.start.position
+    expect(after?.[0]).toBeCloseTo(derived[0], 6)
+    expect(after?.[1]).toBeCloseTo(derived[1], 6)
+    expect(after?.[2]).toBeCloseTo(derived[2], 6)
+  })
+
+  it("F-PS-005 · nudge가 없는 샷에는 offset 필드가 생기지 않는다 (최소성)", () => {
+    const input = base()
+    const result = applyPatch(input, [
+      { op: "nudge_camera", shotId: "shot_1", axis: "up", meters: 0.4 },
+    ])
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.graph.shots[0]?.camera.offset).toBeDefined()
+    expect(result.graph.shots[1]?.camera.offset).toBeUndefined()
+    expect(result.graph.shots[2]?.camera.offset).toBeUndefined()
+  })
+})
