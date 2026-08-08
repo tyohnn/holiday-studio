@@ -230,6 +230,44 @@ type PatchOp =
 
 **절대 하지 않는 것** — `applyPatch`는 `actor.id`, `colorTag.key`, `meta.sourcePrompt`를 바꾸지 않는다 (I-11).
 
+### 수동 카메라 조정은 `camera.offset`에 남는다 (v0.1 결함 수정)
+
+**발견된 결함.** `nudge_camera`는 원래 `camera.start`에 델타를 구워 넣고 버렸다. `Tracking.nudges`가 `applyPatch` 호출마다 새로 만들어지므로, **이후에 같은 샷의 카메라를 재파생하는 패치**(피사체 배우가 움직여서 `resolveCamera`가 다시 도는 경우)가 그 조정을 조용히 지웠다.
+
+실측 (`single-actor-monologue`, `nudge in 1.5m` → `move_actor [1,0,1]`):
+
+```
+base                       [0, 1.6, 3]
+after nudge in 1.5m        [0, 1.574, 1.500]   ← 1.5m 가까워짐
+after move_actor           [1, 1.6, 4]
+control (nudge 없이 동일 이동) [1, 1.6, 4]      ← 바이트 단위 동일
+```
+
+에러도 `ClampReport`도 없이 사용자의 명시적 편집이 사라진다. 기존 512개 테스트가 못 잡은 이유는 최소성 테스트가 **카메라만 고친 패치**와 **배우만 고친 패치**를 각각 검사할 뿐 **턴을 가로질러 합성**하지 않기 때문이다. `patch.ts`의 주석은 이미 "nudges are cumulative deltas, never re-derived away"라고 주장하고 있었다 — 호출 1회 안에서만 참이었다.
+
+**계약.** 카메라의 저장 불변식은 이제 다음과 같다.
+
+```
+camera.start / camera.end  =  resolveCamera(framing, move, subject)  +  camera.offset
+```
+
+```ts
+type CameraOffset = {
+  forward: number   // in/out — 시선 방향, meters
+  right:   number   // right/left — 수평 카메라-오른쪽
+  up:      number   // up/down — 월드 +Y
+}
+```
+
+- `nudge_camera`는 포즈가 아니라 `offset`에 누적된다. 반대 방향 nudge는 상쇄되고, 0이 되면 필드 자체가 사라진다.
+- 재파생은 **base를 다시 계산한 뒤 offset을 그 위에 다시 얹는다.** 따라서 자동 추적(배우를 따라감)과 수동 조정(사람이 정한 거리)이 동시에 유지된다.
+- offset은 월드 좌표가 아니라 **파생 포즈의 자체 basis**에 저장된다. 피사체가 회전해도 조정이 함께 따라간다.
+- offset은 파생된 base에만 적용할 수 있다 — 이미 offset이 반영된 `camera.start`에 다시 적용하면 두 배가 되므로, **새 nudge도 재파생을 유발한다.**
+
+**따라오는 성질** — 사람이 뷰포트에서 카메라를 드래그하는 편집기(v0.2 후보)는 새 계약을 요구하지 않는다. 드래그를 mouse-up에서 `nudge_camera` op 하나로 합치면 위 경로를 그대로 탄다. `set_camera_pose` 같은 절대 포즈 op은 필요 없고, 넣으면 오히려 파생·자동 추적을 잃는다.
+
+**남은 한계** — subject 없이 허공을 겨누는 완전 자유 카메라는 이 모델로 표현되지 않는다. "더 가까이"도 자동 추적도 정의되지 않으므로 v0.1/v0.2 범위 밖으로 둔다.
+
 ---
 
 ## 5. 버전 히스토리 (F-PS-007)

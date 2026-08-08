@@ -145,6 +145,21 @@ shadcn 스캐폴드가 만든 `@workspace/*`는 그대로 둔다 (`components.js
 
 ---
 
+## D-11. 프로젝트 생성 중복 제출 가드는 DB-level idempotency key (G-9a)
+
+**결정** — `ProjectStore.createProject`가 `(ownerSessionId, sourcePrompt)` 쌍에 대해 **바운드된 dedupe window** 안에서 idempotent하도록, Postgres에 별도 클레임 테이블(`project_idempotency_keys`)과 유니크 제약을 추가한다. (`supabase/migrations/20260808020202_add_project_idempotency_key.sql`, `packages/storage/src/project-store.ts`)
+
+이전 가드는 `apps/web/app/actions.ts`의 프로세스 내 `Map`(`inFlightCreations`) 하나였다 — 같은 서버 인스턴스 안의 동시 요청은 막았지만, 인스턴스가 여러 개면(로드 밸런서 뒤) 각 프로세스가 자기 Map만 봐서 두 프로젝트가 생길 수 있었다. REL-PS-001이 "배포 전 처리 필요"로 명시한 갭이 이것이다.
+
+- **키**: `ownerSessionId`와 `sourcePrompt`를 해시한 값 (`packages/storage/src/internal/idempotency-key.ts`). 시간 성분을 키 자체에 넣지 않는다 — 두 호출자의 시계가 우연히 같은 시간 버킷에 들어가야만 dedupe가 성립하는 설계는 경계에서 flaky해지기 쉽다.
+- **윈도우**: 클레임이 "살아있다"고 인정하는 기간(현재 10초, `DEFAULT_IDEMPOTENCY_WINDOW_MS`)은 애플리케이션 코드가 클레임 행의 `created_at`을 보고 판단한다. 오래된 클레임은 재사용 전에 삭제한다 — 그래서 같은 프롬프트를 정말로 다시 제출하는 정당한 재시도는 윈도우가 지나면 막히지 않는다.
+- **트레이드오프, 숨기지 않고 명시**: 윈도우 안에 들어오는 "진짜 재시도"(사용자가 의도적으로 3초 뒤 같은 프롬프트를 다시 제출)도 첫 제출의 프로젝트로 합쳐진다 — 로그인 없는 익명 v0.1에서는 감내할 만한 오탐으로 판단했다. 반대로 두 호출이 윈도우 경계(예: 9.999초 vs 10.001초)를 사이에 두고 들어오면 dedupe를 놓칠 수 있다 — 이 역시 완벽한 락이 아니라 "실용적으로 충분히 넓은 창"이라는 점을 인정한다.
+- **경쟁 처리**: 클레임 테이블의 유니크 제약이 실제 심판이다. 두 호출이 모두 "클레임 없음"을 보고 프로젝트 행을 만들었더라도, 클레임 삽입에서 진 쪽은 자신이 만든 행을 삭제하고 이긴 쪽의 프로젝트를 반환한다 — "정확히 한 행"이 근사치가 아니라 보장이 되도록.
+- **호출자 계약 변경**: `createProject`는 이제 `StorageResult<{ status: "created" | "duplicate"; project: Project }>`를 반환한다. `apps/web/app/actions.ts`는 `status: "duplicate"`를 받으면 두 번째 워크플로 run을 시작하지 않고 `runId` 없이 기존 프로젝트로 리다이렉트한다 (`/studio/[projectId]`가 `runId`를 optional로 다룬다).
+- 프로세스 내 `Map`은 **완전히 제거하지 않았다** — same-process 경합의 흔한 경우에서 DB 왕복(및 클레임 충돌 시 보정 삭제)을 피하고, 무엇보다 두 번째 호출자가 첫 번째와 **같은 `runId`**를 받을 수 있는 유일한 경로이기 때문이다(DB 레벨 가드는 프로젝트 행만 돌려줄 뿐 이미 떠 있는 workflow run을 모른다). DB의 idempotency key가 실제 정합성 보장이고, Map은 지연시간/UX 최적화로 격하됐다는 점을 `inFlightCreations`의 주석에 명시했다.
+
+---
+
 ## 열린 항목 (제품 결정 필요, 엔지니어링 블로커 아님)
 
 - 초대 사용자를 생성 영상 경험자로 제한할지 → 관찰 테스트 모집 기준

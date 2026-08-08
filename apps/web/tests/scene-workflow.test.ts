@@ -12,7 +12,7 @@ import type { PatchOp } from "@previz/scene-graph"
  * coverage of this file's actual branching logic (success / agent failure
  * / storage failure), not a mock of the thing under test. It's also the
  * only way to test this app's plan_scene/revise_scene wiring at all
- * without `ANTHROPIC_API_KEY` (see the implementation report).
+ * without an AI Gateway credential (see the implementation report).
  *
  * F-PS-011 (§G-1) / F-PS-010 (§G-4) additions: `scene_generation_started`/
  * `first_preview_ready`/`revision_requested`/`revision_succeeded`/
@@ -21,10 +21,19 @@ import type { PatchOp } from "@previz/scene-graph"
  */
 
 const planSceneMock = vi.fn()
+/**
+ * The revision path is `reviseSceneAgentic` (the tool-calling loop), not the
+ * single-shot `reviseScene`. Measured on `deepseek/deepseek-v4-flash-0731`
+ * (2026-08-07) over the same fixed scenario set and the same judges:
+ * single-shot scored 4/7 (57%) — every failure `structured_output_failed:
+ * No object generated: response did not match schema` — while the agentic
+ * loop scored 7/7 (100%) with zero rejected batches. `F-PS-005`'s release
+ * gate is >= 80%, so this is the difference between missing and meeting it.
+ */
 const reviseSceneMock = vi.fn()
 vi.mock("@previz/agent", () => ({
   planScene: (input: unknown) => planSceneMock(input),
-  reviseScene: (input: unknown) => reviseSceneMock(input),
+  reviseSceneAgentic: (input: unknown) => reviseSceneMock(input),
 }))
 
 const getWritableMock = vi.fn(() => ({ __fakeWritable: true }))

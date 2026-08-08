@@ -3,7 +3,7 @@
  * actually discriminate — not that they always return `pass: true` by
  * construction. This is the deterministic counterpart the task brief
  * requires alongside `tests-model/revise-scene-revision-scenarios.test.ts`:
- * since there is no `ANTHROPIC_API_KEY` in this environment, the real-model
+ * since there is no AI Gateway credential in this environment, the real-model
  * suite cannot be observed passing here, so this file instead drives
  * `reviseScene()` with scripted mock models (`tests/support/mock-model.ts` —
  * no network, no key) and checks that every judge function:

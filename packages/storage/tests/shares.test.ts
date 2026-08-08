@@ -25,18 +25,19 @@ async function setUpProjectWithVersion(ownerSessionId: string) {
   if (!projectResult.ok) {
     throw new Error(`fixture setup failed: ${projectResult.error.message}`)
   }
-  createdProjectIds.push(projectResult.value.id)
+  const project = projectResult.value.project
+  createdProjectIds.push(project.id)
 
   const versionResult = await store.appendVersion(
-    projectResult.value.id,
+    project.id,
     ownerSessionId,
-    buildGeneratedVersion({ projectId: projectResult.value.id })
+    buildGeneratedVersion({ projectId: project.id })
   )
   if (!versionResult.ok) {
     throw new Error(`fixture setup failed: ${versionResult.error.message}`)
   }
 
-  return { project: projectResult.value, version: versionResult.value }
+  return { project, version: versionResult.value }
 }
 
 describe("createShare", () => {

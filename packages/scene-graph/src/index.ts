@@ -25,6 +25,7 @@ export {
   CameraEasingSchema,
   CameraPoseSchema,
   CameraSchema,
+  CameraOffsetSchema,
   BeatParamsSchema,
   BeatSchema,
   ShotSchema,
@@ -43,6 +44,7 @@ export type {
   Prop,
   CameraPose,
   Camera,
+  CameraOffset,
   BeatParams,
   Beat,
   Shot,
@@ -62,6 +64,25 @@ export type { ClampRule, ClampReport, ClampResult } from "./clamp"
 
 export { resolveCamera } from "./camera"
 export type { CameraIntent, ShotTiming } from "./camera"
+
+export {
+  describeShotFraming,
+  describeGraphFraming,
+  isInsideFrustum,
+  projectToFrame,
+  classifyFit,
+  FRUSTUM_NEAR,
+  FRUSTUM_FAR,
+  ASPECT_WIDTH_OVER_HEIGHT,
+} from "./frustum"
+export type {
+  FramePoint,
+  FrustumCheck,
+  SubjectFit,
+  PoseFraming,
+  ShotFramingReport,
+  GraphFramingReport,
+} from "./frustum"
 
 export {
   rootPositionAndYawAt,

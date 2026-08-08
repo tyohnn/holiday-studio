@@ -15,7 +15,24 @@
  * `finally` block so a mid-export failure or cancellation still leaves the
  * on-screen preview exactly as it was.
  */
-import type { CameraLike, RendererLike } from "./types"
+import type { CameraLike, RendererLike, SizeVector } from "./types"
+
+/**
+ * A minimal `THREE.Vector2`-compatible target: `gl.getSize` (real
+ * `WebGLRenderer`) calls `target.set(width, height)`, so the target needs
+ * that method, not just `x`/`y` fields — see `SizeVector`'s doc comment.
+ */
+function createSizeVector(): SizeVector {
+  return {
+    x: 0,
+    y: 0,
+    set(x: number, y: number) {
+      this.x = x
+      this.y = y
+      return this
+    },
+  }
+}
 
 export function forceExportResolution(
   gl: RendererLike,
@@ -23,7 +40,7 @@ export function forceExportResolution(
   width: number,
   height: number
 ): () => void {
-  const previousSize = gl.getSize({ x: 0, y: 0 })
+  const previousSize = gl.getSize(createSizeVector())
   const hadAspect = camera.aspect !== undefined
   const previousAspect = camera.aspect
 

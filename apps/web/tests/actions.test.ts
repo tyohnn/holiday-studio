@@ -7,10 +7,20 @@ import { composeInitialState } from "@/lib/compose-state"
  * the G-9a duplicate-submission guard) called directly, with everything it
  * talks to mocked. This deliberately bypasses `ComposePanel` entirely —
  * `tests/compose-panel.test.tsx` already covers the *client-side* guard
- * (the keydown handler not re-submitting while `isPending`); this file's
- * job is the guarantee that has to hold even if that client guard weren't
- * there at all: the server action itself must not let two concurrent
- * calls for the same session+prompt create two projects.
+ * (the keydown handler not re-submitting while `isPending`).
+ *
+ * The real cross-instance guarantee ("two concurrent calls for the same
+ * session+prompt never produce two `projects` rows") now lives in
+ * `@previz/storage` and is proven against a real local DB in
+ * `packages/storage/tests/projects.test.ts`'s "G-9a DB-level idempotency
+ * guard" suite — `createProjectMock` here is a mock, so it can't prove
+ * that. What *this* file proves instead: (1) the in-process fast path
+ * (`inFlightCreations`) still collapses same-process concurrent calls into
+ * one `store.createProject` call and one shared redirect target, and (2)
+ * `createProjectFromPrompt` correctly handles the store reporting
+ * `status: "duplicate"` (the cross-instance case the fast path misses) by
+ * redirecting into the existing project instead of starting a second
+ * workflow run.
  */
 
 const createProjectMock = vi.fn()
@@ -70,10 +80,14 @@ describe("G-9a · app/actions.ts createProjectFromPrompt — duplicate-submissio
 
     // Each call gets a distinct id — lets assertions tell "one project
     // shared by both callers" apart from "two projects, one per caller".
+    // `status: "created"` matches what the real store reports for the
+    // (only) call that reaches it on the in-process fast path — see the
+    // dedicated "cross-instance duplicate" test below for the
+    // `status: "duplicate"` case.
     let projectSeq = 0
     createProjectMock.mockImplementation(async () => {
       projectSeq += 1
-      return { ok: true, value: { id: `project-${projectSeq}` } }
+      return { ok: true, value: { status: "created", project: { id: `project-${projectSeq}` } } }
     })
     let runSeq = 0
     startMock.mockImplementation(async () => {
@@ -129,6 +143,32 @@ describe("G-9a · app/actions.ts createProjectFromPrompt — duplicate-submissio
     expect(createProjectMock).toHaveBeenCalledTimes(2)
     expect(firstUrl).not.toBe(secondUrl)
   })
+
+  it("G-9a · a DB-level status: \"duplicate\" (the cross-instance race the in-process fast path can't see) redirects into the existing project without starting a second workflow run", async () => {
+    // Simulates two different server instances: this process's
+    // `inFlightCreations` map never saw a first call for this
+    // (session, prompt) pair (it's empty), but `@previz/storage`'s
+    // DB-level idempotency guard (packages/storage/src/project-store.ts)
+    // did — some other instance already turned it into a project.
+    createProjectMock.mockResolvedValue({
+      ok: true,
+      value: { status: "duplicate", project: { id: "project-from-other-instance" } },
+    })
+    const { createProjectFromPrompt } = await import("@/app/actions")
+
+    const url = await redirectUrlOf(
+      createProjectFromPrompt(composeInitialState, formDataWith("다른 인스턴스에서 이미 생성됨"))
+    )
+
+    expect(createProjectMock).toHaveBeenCalledTimes(1)
+    // No second workflow run for a project someone else's request is
+    // already generating.
+    expect(startMock).not.toHaveBeenCalled()
+    // Redirects straight into the existing project, with no `runId` —
+    // `/studio/[projectId]` treats it as optional and falls back to the
+    // project's already-stored scene state (see app/actions.ts).
+    expect(url).toBe("/studio/project-from-other-instance")
+  })
 })
 
 describe("F-PS-011 · app/actions.ts createProjectFromPrompt — compose_submitted", () => {
@@ -140,7 +180,10 @@ describe("F-PS-011 · app/actions.ts createProjectFromPrompt — compose_submitt
     requireSessionIdMock.mockResolvedValue("session-1")
     trackEventMock.mockReset().mockResolvedValue(undefined)
 
-    createProjectMock.mockResolvedValue({ ok: true, value: { id: "project-1" } })
+    createProjectMock.mockResolvedValue({
+      ok: true,
+      value: { status: "created", project: { id: "project-1" } },
+    })
     startMock.mockResolvedValue({ runId: "run-1" })
   })
 

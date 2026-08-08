@@ -31,8 +31,8 @@ async function createOwnedProject(ownerSessionId: string) {
   if (!result.ok) {
     throw new Error(`fixture setup failed: ${result.error.message}`)
   }
-  createdProjectIds.push(result.value.id)
-  return result.value
+  createdProjectIds.push(result.value.project.id)
+  return result.value.project
 }
 
 describe("appendVersion", () => {

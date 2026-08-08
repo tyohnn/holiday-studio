@@ -643,10 +643,15 @@ export function materialize(draft: SceneDraft, params: MaterializeParams): Mater
       graphWithAbsoluteTiming,
       { startSec: shot.startSec, durationSec: shot.durationSec }
     )
-    return {
-      ...shot,
-      camera: { ...shot.camera, start: numerics.start, end: numerics.end },
-    }
+    // `end` is omitted, not set to `undefined`, when the move is `static`.
+    // Writing the key with an undefined value produces a camera whose JSON is
+    // identical to a correct one but whose *key set* is not — which made a
+    // no-op patch look like a real change to any deep-equality check (it is
+    // what `patch.ts`'s normalize, which does omit the key, first surfaced).
+    const camera: Camera = { ...shot.camera, start: numerics.start }
+    if (numerics.end) camera.end = numerics.end
+    else delete camera.end
+    return { ...shot, camera }
   })
 
   const candidate: SceneGraph = { ...graphWithAbsoluteTiming, shots }

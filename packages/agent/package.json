@@ -11,7 +11,7 @@
     "test:model": "vitest run --config vitest.model.config.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.33",
+    "@ai-sdk/gateway": "4.0.43",
     "@ai-sdk/workflow": "^1.0.55",
     "@previz/scene-graph": "workspace:*",
     "ai": "^7.0.55",

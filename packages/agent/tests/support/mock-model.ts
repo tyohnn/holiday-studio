@@ -56,3 +56,92 @@ export function createJsonStreamModel(responses: (unknown | RawText)[]): MockLan
     })),
   })
 }
+
+// ---------------------------------------------------------------------------
+// Tool-calling mock (for the agentic revision loop, `revise-agent.ts`)
+// ---------------------------------------------------------------------------
+
+/** One step the mock model should produce: a batch of tool calls, or a closing text answer. */
+export type MockStep =
+  | { kind: "tool-calls"; calls: { toolName: string; input: unknown }[] }
+  | { kind: "text"; text: string }
+
+/**
+ * Usage the mock reports per step. Mirrors the provider-level shape
+ * (`inputTokens.cacheRead`), which `ai` maps onto
+ * `LanguageModelUsage.inputTokenDetails.cacheReadTokens` — so a test can
+ * assert `reviseSceneAgentic` surfaces cache accounting correctly without a
+ * network call.
+ */
+export type MockUsage = { cacheRead?: number; cacheWrite?: number }
+
+function finishPart(step: MockStep, usage: MockUsage) {
+  return {
+    type: "finish" as const,
+    usage: {
+      inputTokens: {
+        total: 100,
+        noCache: 100 - (usage.cacheRead ?? 0),
+        cacheRead: usage.cacheRead,
+        cacheWrite: usage.cacheWrite,
+      },
+      outputTokens: { total: 10, text: 10, reasoning: undefined },
+    },
+    finishReason:
+      step.kind === "tool-calls"
+        ? { unified: "tool-calls" as const, raw: "tool_calls" }
+        : { unified: "stop" as const, raw: "stop" },
+  }
+}
+
+/**
+ * Split from `toolCallParts` rather than branching inside one function: a
+ * single function returning either shape makes TypeScript unify two unrelated
+ * part unions, and the discriminated `type` field stops narrowing. Two
+ * functions each infer their own array type cleanly.
+ */
+function textParts(step: Extract<MockStep, { kind: "text" }>, index: number, usage: MockUsage) {
+  return [
+    { type: "stream-start" as const, warnings: [] },
+    { type: "text-start" as const, id: `t${index}` },
+    { type: "text-delta" as const, id: `t${index}`, delta: step.text },
+    { type: "text-end" as const, id: `t${index}` },
+    finishPart(step, usage),
+  ]
+}
+
+function toolCallParts(
+  step: Extract<MockStep, { kind: "tool-calls" }>,
+  index: number,
+  usage: MockUsage
+) {
+  return [
+    { type: "stream-start" as const, warnings: [] },
+    ...step.calls.map((call, i) => ({
+      type: "tool-call" as const,
+      toolCallId: `call-${index}-${i}`,
+      toolName: call.toolName,
+      input: JSON.stringify(call.input),
+    })),
+    finishPart(step, usage),
+  ]
+}
+
+/**
+ * A `MockLanguageModelV4` that drives a tool-calling loop: each entry in
+ * `steps` is one model turn, in order. Use it to script exactly which tools
+ * the agent "decides" to call, so the loop's own behavior (state threading,
+ * retry after a rejected batch, decline handling) is tested deterministically.
+ */
+export function createToolCallModel(
+  steps: MockStep[],
+  usage: MockUsage = {}
+): MockLanguageModelV4 {
+  return new MockLanguageModelV4({
+    doStream: steps.map((step, index) =>
+      step.kind === "text"
+        ? { stream: convertArrayToReadableStream(textParts(step, index, usage)) }
+        : { stream: convertArrayToReadableStream(toolCallParts(step, index, usage)) }
+    ),
+  })
+}

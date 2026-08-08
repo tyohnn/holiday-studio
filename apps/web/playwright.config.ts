@@ -16,7 +16,7 @@ import { defineConfig, devices } from "@playwright/test"
  *   task, so `pnpm turbo build lint typecheck test` never touches this
  *   file — intentional: these specs need a running app on a real URL, a
  *   seeded Supabase stack, and (for the generate-to-export path) a real
- *   `ANTHROPIC_API_KEY`, none of which belong in the fast/deterministic
+ *   an AI Gateway credential, none of which belong in the fast/deterministic
  *   default pipeline (AGENTS.md: "테스트는 결정론적이어야 한다").
  *
  * Run them explicitly via `pnpm --filter @previz/web e2e` (see the `e2e`

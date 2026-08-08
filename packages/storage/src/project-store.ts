@@ -20,6 +20,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js"
 import { createSupabaseServiceClient } from "./client"
 import { loadStorageConfigFromEnv } from "./config"
 import { err, ok, type StorageResult } from "./errors"
+import { computeCreateProjectIdempotencyKey } from "./internal/idempotency-key"
 import { mintOpaqueToken } from "./internal/opaque-token"
 import {
   parsePublicProjectRow,
@@ -31,6 +32,7 @@ import {
 } from "./rows"
 import type {
   CreateProjectInput,
+  CreateProjectOutcome,
   ProjectStatus,
   ProjectStore,
   PublicProject,
@@ -42,6 +44,7 @@ import type {
 const PROJECTS_TABLE = "projects"
 const SCENE_VERSIONS_TABLE = "scene_versions"
 const SHARES_TABLE = "shares"
+const PROJECT_IDEMPOTENCY_KEYS_TABLE = "project_idempotency_keys"
 
 /** Postgres unique_violation (see PostgreSQL Errors Appendix A.1). */
 const PG_UNIQUE_VIOLATION = "23505"
@@ -49,11 +52,40 @@ const PG_UNIQUE_VIOLATION = "23505"
 /** 192 bits, matching `shares.token`'s intended entropy — see `createShare`'s comment on why this layer mints the token instead of relying on the column default. */
 const SHARE_TOKEN_BYTES = 24
 
+/**
+ * G-9a `createProject` dedupe window — see
+ * `supabase/migrations/20260808020202_add_project_idempotency_key.sql`'s
+ * header for the full reasoning. Short version: long enough to absorb every
+ * realistic *unintentional* duplicate (double-click/double-tap before a
+ * disabled state paints, two tabs on the same session firing together,
+ * retried requests, races between server instances behind a load
+ * balancer — all of which land within milliseconds of each other, not
+ * seconds), short enough that a user who deliberately resubmits the exact
+ * same prompt shortly after doesn't have to wait long for it to "take" as
+ * a fresh project.
+ *
+ * Exported so tests (and, in principle, a caller with an unusual latency
+ * profile) don't have to hardcode this number — see `createProjectStore`'s
+ * second parameter.
+ */
+export const DEFAULT_IDEMPOTENCY_WINDOW_MS = 10_000
+
 function dbError<T>(op: string, error: PostgrestError): StorageResult<T> {
   return err({ kind: "db_error", op, message: error.message })
 }
 
-export function createProjectStore(client: SupabaseClient): ProjectStore {
+export type CreateProjectStoreOptions = {
+  /** Overrides `DEFAULT_IDEMPOTENCY_WINDOW_MS` — exists for tests that need to prove "a resubmit after the window elapses creates a new project" without a real multi-second sleep. */
+  idempotencyWindowMs?: number
+}
+
+export function createProjectStore(
+  client: SupabaseClient,
+  options?: CreateProjectStoreOptions
+): ProjectStore {
+  const idempotencyWindowMs =
+    options?.idempotencyWindowMs ?? DEFAULT_IDEMPOTENCY_WINDOW_MS
+
   async function getProject(
     id: string,
     ownerSessionId: string
@@ -92,9 +124,92 @@ export function createProjectStore(client: SupabaseClient): ProjectStore {
     return ok(result.value)
   }
 
+  /**
+   * Looks up the `project_idempotency_keys` claim for `idempotencyKey`, if
+   * any, and resolves it to "there is a live duplicate" (`Project`) or
+   * "there isn't" (`null`) per the dedupe window. A claim older than the
+   * window is stale — it's deleted here so the key is free for a fresh
+   * claim (the "legitimate resubmit still works" requirement), rather than
+   * left around to collide with a later insert forever.
+   */
+  async function findFreshIdempotencyClaim(
+    idempotencyKey: string
+  ): Promise<StorageResult<Project | null>> {
+    const { data: claimRow, error: claimError } = await client
+      .from(PROJECT_IDEMPOTENCY_KEYS_TABLE)
+      .select("project_id, created_at")
+      .eq("idempotency_key", idempotencyKey)
+      .maybeSingle()
+
+    if (claimError) return dbError("createProject", claimError)
+    if (!claimRow) return ok(null)
+
+    const ageMs = Date.now() - new Date(claimRow.created_at as string).getTime()
+    if (ageMs >= idempotencyWindowMs) {
+      // Stale: free the key for a new claim instead of leaving it to
+      // permanently collide with every future submission of this prompt.
+      // Best-effort — if this delete loses a race to another caller doing
+      // the same cleanup, both deletes are no-ops on an already-gone row.
+      await client
+        .from(PROJECT_IDEMPOTENCY_KEYS_TABLE)
+        .delete()
+        .eq("idempotency_key", idempotencyKey)
+      return ok(null)
+    }
+
+    const { data: projectRow, error: projectError } = await client
+      .from(PROJECTS_TABLE)
+      .select()
+      .eq("id", claimRow.project_id as string)
+      .maybeSingle()
+
+    if (projectError) return dbError("createProject", projectError)
+    // Orphaned claim (its project row is gone) shouldn't happen — the
+    // claims table's `on delete cascade` on project_id removes the claim
+    // when the project does — but if it ever did, treat it as "no live
+    // duplicate" rather than surfacing a confusing not_found.
+    if (!projectRow) return ok(null)
+
+    return parseProjectRow(projectRow)
+  }
+
+  /**
+   * F-PS-001/US-PS-001, G-9a. See `types.ts`'s `CreateProjectOutcome` and
+   * this file's `DEFAULT_IDEMPOTENCY_WINDOW_MS` comment for the contract
+   * and the window reasoning.
+   *
+   * Two-phase, race-safe without a multi-statement transaction (this
+   * layer talks to Postgres over PostgREST, one statement per round trip,
+   * so there's no `BEGIN`/`COMMIT` to reach for):
+   *
+   *  1. Check for a fresh existing claim; if found, this call is the
+   *     duplicate — return the existing project, insert nothing.
+   *  2. Otherwise, insert the project row, then try to claim
+   *     `idempotency_key` for it.
+   *     - Claim succeeds → this call was first; `status: "created"`.
+   *     - Claim conflicts (23505 on the claims table's primary key) →
+   *       another call's insert+claim landed in the gap between this
+   *       call's step 1 and step 2 (the only race this design has to
+   *       handle: both calls found no claim and both tried to create).
+   *       This call lost — delete the project row it just (redundantly)
+   *       created, and return the winner's project as `"duplicate"`. This
+   *       is what keeps the guarantee "exactly one row" exact rather than
+   *       "usually one row": step 1 alone is a check-then-act race, but
+   *       the claims table's primary key is the actual arbiter, and losing
+   *       that race always gets compensated.
+   */
   async function createProject(
     input: CreateProjectInput
-  ): Promise<StorageResult<Project>> {
+  ): Promise<StorageResult<CreateProjectOutcome>> {
+    const idempotencyKey = computeCreateProjectIdempotencyKey(
+      input.ownerSessionId,
+      input.sourcePrompt
+    )
+
+    const fresh = await findFreshIdempotencyClaim(idempotencyKey)
+    if (!fresh.ok) return fresh
+    if (fresh.value) return ok({ status: "duplicate", project: fresh.value })
+
     const { data, error } = await client
       .from(PROJECTS_TABLE)
       .insert({
@@ -107,7 +222,50 @@ export function createProjectStore(client: SupabaseClient): ProjectStore {
       .single()
 
     if (error) return dbError("createProject", error)
-    return parseProjectRow(data)
+    const parsedProject = parseProjectRow(data)
+    if (!parsedProject.ok) return parsedProject
+    const project = parsedProject.value
+
+    const { error: claimError } = await client
+      .from(PROJECT_IDEMPOTENCY_KEYS_TABLE)
+      .insert({ idempotency_key: idempotencyKey, project_id: project.id })
+
+    if (!claimError) {
+      return ok({ status: "created", project })
+    }
+
+    if (claimError.code !== PG_UNIQUE_VIOLATION) {
+      // An unexpected failure claiming the key. The project row above
+      // still exists but is unclaimed — a real DB/network fault here is
+      // rare enough, and no worse than any other partial-write case this
+      // package already surfaces as `db_error` (e.g. a version insert
+      // succeeding but its parse failing), so this reports the failure
+      // rather than attempting a second compensating call that could
+      // itself fail.
+      return dbError("createProject", claimError)
+    }
+
+    // Lost the race: another call's claim for this exact key landed first.
+    // Compensate by deleting the redundant project this call just created,
+    // then hand back the winner's project as the duplicate.
+    await client.from(PROJECTS_TABLE).delete().eq("id", project.id)
+
+    const winner = await findFreshIdempotencyClaim(idempotencyKey)
+    if (!winner.ok) return winner
+    if (winner.value) return ok({ status: "duplicate", project: winner.value })
+
+    // The winner's claim vanished between the conflict above and this
+    // re-read (e.g. it expired in that instant) — vanishingly unlikely
+    // given the window is seconds wide, not milliseconds. Fail closed
+    // rather than silently re-creating a project this call already
+    // decided was a duplicate.
+    return err({
+      kind: "conflict",
+      entity: "project",
+      message:
+        "createProject: lost an idempotency-key race but could not resolve " +
+        "the winning project afterward.",
+    })
   }
 
   async function listProjects(

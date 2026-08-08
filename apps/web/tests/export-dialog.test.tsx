@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { render, screen, waitFor } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { setupUser } from "./setup/user-event"
 import { alleyEncounter } from "@previz/scene-graph/fixtures"
 import { PrevizExportError, type EncodePrevizResult } from "@previz/previz-runtime/capture"
 
@@ -80,7 +80,7 @@ describe("F-PS-008 · Export dialog", () => {
         })
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog
         projectId="p1"
@@ -139,7 +139,7 @@ describe("F-PS-008 · Export dialog", () => {
       })
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog
         projectId="p1"
@@ -184,7 +184,7 @@ describe("F-PS-008 · Export dialog", () => {
         },
       })
 
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog
         projectId="p1"
@@ -220,7 +220,7 @@ describe("F-PS-008 · Export dialog", () => {
         })
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog
         projectId="p1"
@@ -261,7 +261,7 @@ describe("F-PS-008 · Export dialog", () => {
       })
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     const { rerender } = render(
       <ExportDialog
         projectId="p1"
@@ -303,7 +303,7 @@ describe("F-PS-011 · Export dialog analytics", () => {
 
   it("F-PS-011 · clicking 내보내기 시작 fires export_started with projectId and the pinned version id", async () => {
     const requestExport = vi.fn(() => new Promise<EncodePrevizResult>(() => {})) // never resolves — only "started" matters here
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog projectId="p1" graph={graph} latestVersionId="v1" canvasReady={true} requestExport={requestExport} />
     )
@@ -334,7 +334,7 @@ describe("F-PS-011 · Export dialog analytics", () => {
       })
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog projectId="p1" graph={graph} latestVersionId="v1" canvasReady={true} requestExport={requestExport} />
     )
@@ -360,7 +360,7 @@ describe("F-PS-011 · Export dialog analytics", () => {
       .fn()
       .mockRejectedValueOnce(new PrevizExportError("encode-error", "VideoEncoder가 오류를 보고했어요."))
 
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog projectId="p1" graph={graph} latestVersionId="v1" canvasReady={true} requestExport={requestExport} />
     )
@@ -389,7 +389,7 @@ describe("F-PS-011 · Export dialog analytics", () => {
         })
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog projectId="p1" graph={graph} latestVersionId="v1" canvasReady={true} requestExport={requestExport} />
     )
@@ -421,7 +421,7 @@ describe("F-PS-011 · Export dialog analytics", () => {
       })
     )
 
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <ExportDialog projectId="alley-encounter" graph={graph} latestVersionId={null} canvasReady={true} requestExport={requestExport} />
     )

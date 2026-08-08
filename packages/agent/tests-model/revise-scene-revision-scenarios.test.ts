@@ -11,7 +11,7 @@
  * Slow, costs money, non-deterministic — kept out of `vitest.config.ts` (the
  * default `test` task) on purpose, same as `representative-prompts.test.ts`.
  * Run explicitly via `pnpm test:model`; skips itself entirely when no
- * `ANTHROPIC_API_KEY` is configured (see `HAS_API_KEY` below), so CI's
+ * an AI Gateway credential is configured (see `HAS_API_KEY` below), so CI's
  * default `test` run — and even an explicit `test:model` run in an
  * environment with no key, such as this one — never depends on network
  * access. The fixed utterance set, starting graphs, and pass/fail judgment
@@ -41,7 +41,7 @@
  * and RM-04 with `judgeNotSilentNoOp` accepts either a grounded ops
  * interpretation or a decline. Whether a real model actually exercises the
  * new branch for these two cases is exactly what running this suite with
- * `ANTHROPIC_API_KEY` set observes — this file cannot itself prove that here
+ * an AI Gateway credential set observes — this file cannot itself prove that here
  * (see `HAS_API_KEY` below).
  */
 
@@ -54,7 +54,14 @@ function readEnvVar(name: string): string | undefined {
   return runtime.process?.env?.[name]
 }
 
-const HAS_API_KEY = Boolean(readEnvVar("ANTHROPIC_API_KEY"))
+/**
+ * Routing goes through the Vercel AI Gateway (`src/model.ts`), which accepts
+ * either a static `AI_GATEWAY_API_KEY` or the `VERCEL_OIDC_TOKEN` that
+ * `vercel env pull` writes — so either one is enough to run this suite.
+ */
+const HAS_API_KEY = Boolean(
+  readEnvVar("AI_GATEWAY_API_KEY") ?? readEnvVar("VERCEL_OIDC_TOKEN")
+)
 
 describe.skipIf(!HAS_API_KEY)("revise_scene revision scenarios (F-PS-005, real model)", () => {
   const results = new Map<string, CaseJudgment>()

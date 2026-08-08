@@ -39,9 +39,12 @@ export function createFakeRenderer(initial: { width: number; height: number } = 
       size = { x: width, y: height }
     },
     getSize(target) {
-      target.x = size.x
-      target.y = size.y
-      return target
+      // Real `WebGLRenderer.getSize` is `return target.set(_width,
+      // _height)` — never a direct `target.x =`/`target.y =` assignment —
+      // so this fake must call `.set` too, or it would silently accept a
+      // plain `{x, y}` object the real renderer rejects with
+      // `target.set is not a function` (see `capture/resolution.ts`).
+      return target.set(size.x, size.y)
     },
   }
 

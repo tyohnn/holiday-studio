@@ -9,6 +9,10 @@
  * a `WorkflowAgent` ... with `tools: { plan_scene, revise_scene }`". That
  * would mean importing `WorkflowAgent` from `@ai-sdk/workflow` directly in
  * `apps/web` and driving a second, outer tool-calling loop on top of it.
+ * (The tool-calling loop §5 was reaching for now exists — but *inside*
+ * `@previz/agent`, as `reviseSceneAgentic`'s read_graph/check_framing/
+ * apply_ops/decline session. So the reasoning below still holds: `apps/web`
+ * calls that pipeline function and never constructs an agent itself.)
  * But `@ai-sdk/workflow` is *not* a declared dependency of `apps/web`'s
  * `package.json` (only `@previz/agent` depends on it) — pnpm's strict
  * `node_modules` linking means `apps/web` cannot resolve
@@ -34,7 +38,7 @@
  */
 
 import { getWritable } from "workflow"
-import { planScene, reviseScene } from "@previz/agent"
+import { planScene, reviseSceneAgentic } from "@previz/agent"
 import {
   createVersion,
   type ClampReport,
@@ -238,7 +242,25 @@ async function runReviseSceneStep(
   const writable = getWritable()
   const requestedAtMs = Date.parse(input.createdAt)
 
-  const result = await reviseScene({ graph: input.graph, utterance: input.utterance, writable })
+  // The agentic tool-calling loop, not the single-shot structured-output
+  // path. Measured on `deepseek/deepseek-v4-flash-0731` (2026-08-07) across
+  // the same fixed scenario set with the same judges: single-shot 4/7 (57%),
+  // agentic 7/7 (100%) with zero rejected batches. Every single-shot failure
+  // was `structured_output_failed: No object generated: response did not
+  // match schema` — including "카메라를 좀 더 가까이", which the loop handles
+  // correctly. `F-PS-005`'s gate is >= 80%, so this choice is what meets it.
+  //
+  // Durability granularity, stated rather than hidden: this whole loop (3-4
+  // model round-trips) lives inside ONE `"use step"`. A crash mid-loop
+  // replays the step from the beginning, rebuilding the session from
+  // `input.graph` — safe, because nothing is persisted until the loop
+  // finishes and `persistVersion` runs below, so a replay cannot double-apply
+  // ops. The cost of a replay is re-spent tokens, not corrupted state.
+  const result = await reviseSceneAgentic({
+    graph: input.graph,
+    utterance: input.utterance,
+    writable,
+  })
   if (!result.ok) {
     await trackEvent({
       name: "revision_failed",
