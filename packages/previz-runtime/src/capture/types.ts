@@ -14,10 +14,19 @@
 
 import type { FrameState } from "../evaluate"
 
-/** Mirrors `THREE.Vector2`'s shape (`{x, y}`), which is what `WebGLRenderer.getSize` writes into. */
+/**
+ * Mirrors `THREE.Vector2`'s shape, which is what `WebGLRenderer.getSize`
+ * writes into. Real `WebGLRenderer.getSize(target)` is implemented as
+ * `return target.set(_width, _height)` (three.js's `WebGLRenderer.js`) —
+ * it never assigns `target.x`/`target.y` directly — so `set` is a required
+ * part of this contract, not just the two fields. A plain `{ x: 0, y: 0 }`
+ * satisfies the `{x, y}` shape but throws `target.set is not a function`
+ * against the real renderer.
+ */
 export type SizeVector = {
   x: number
   y: number
+  set(x: number, y: number): SizeVector
 }
 
 /** The subset of `HTMLCanvasElement` the `MediaRecorder` fallback path needs. */
