@@ -10,6 +10,8 @@ export { createSupabaseServiceClient } from "./client"
 export {
   createProjectStore,
   createProjectStoreFromEnv,
+  DEFAULT_IDEMPOTENCY_WINDOW_MS,
+  type CreateProjectStoreOptions,
 } from "./project-store"
 
 export { isValidSessionId, mintSessionId } from "./session"
@@ -21,6 +23,7 @@ export type { Project, ProjectStatus, PublicProject, ShareToken } from "./rows"
 
 export type {
   CreateProjectInput,
+  CreateProjectOutcome,
   ProjectStore,
   ResolvedShare,
   RestoreVersionInput,

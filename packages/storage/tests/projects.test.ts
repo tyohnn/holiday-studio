@@ -5,8 +5,10 @@ import { buildGeneratedVersion, freshSessionId } from "./support/fixtures"
 import {
   deleteProjects,
   ensureStackReachable,
+  IDEMPOTENCY_TEST_WINDOW_MS,
   rawClient,
   store,
+  storeWithShortIdempotencyWindow,
 } from "./support/store"
 
 beforeAll(ensureStackReachable)
@@ -26,11 +28,20 @@ async function createTestProject(overrides?: {
   const result = await store.createProject({
     ownerSessionId: overrides?.ownerSessionId ?? freshSessionId(),
     title: overrides?.title ?? "테스트 프로젝트",
-    sourcePrompt: overrides?.sourcePrompt ?? "비 오는 골목에서 두 사람이 마주친다.",
+    // Unique per call by default (not a fixed literal): several tests below
+    // call this twice for the *same* ownerSessionId to set up two distinct
+    // projects (e.g. listProjects ordering) — since G-9a's DB-level guard
+    // now dedupes createProject by (ownerSessionId, sourcePrompt), two
+    // calls sharing both would collapse into one row instead of two. Tests
+    // that specifically want that collision (the "G-9a DB-level
+    // idempotency guard" suite below) pass an explicit `sourcePrompt`.
+    sourcePrompt:
+      overrides?.sourcePrompt ??
+      `비 오는 골목에서 두 사람이 마주친다. (${globalThis.crypto.randomUUID()})`,
   })
   if (!result.ok) throw new Error(`fixture setup failed: ${result.error.message}`)
-  createdProjectIds.push(result.value.id)
-  return result.value
+  createdProjectIds.push(result.value.project.id)
+  return result.value.project
 }
 
 describe("createProject", () => {
@@ -44,14 +55,138 @@ describe("createProject", () => {
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    createdProjectIds.push(result.value.id)
+    createdProjectIds.push(result.value.project.id)
 
-    expect(result.value.ownerSessionId).toBe(ownerSessionId)
-    expect(result.value.title).toBe("골목 조우")
-    expect(result.value.status).toBe("draft")
-    expect(result.value.id).toBeTruthy()
-    expect(result.value.createdAt).toBeTruthy()
-    expect(result.value.updatedAt).toBeTruthy()
+    expect(result.value.status).toBe("created")
+    expect(result.value.project.ownerSessionId).toBe(ownerSessionId)
+    expect(result.value.project.title).toBe("골목 조우")
+    expect(result.value.project.status).toBe("draft")
+    expect(result.value.project.id).toBeTruthy()
+    expect(result.value.project.createdAt).toBeTruthy()
+    expect(result.value.project.updatedAt).toBeTruthy()
+  })
+})
+
+describe("createProject · G-9a DB-level idempotency guard", () => {
+  it("G-9a · two concurrent createProject calls with the same (ownerSessionId, sourcePrompt) produce exactly one row", async () => {
+    const ownerSessionId = freshSessionId()
+    const sourcePrompt = "비 오는 골목에서 두 사람이 마주친다 — 동시 제출 테스트."
+
+    const [first, second] = await Promise.all([
+      store.createProject({ ownerSessionId, title: "첫 번째", sourcePrompt }),
+      store.createProject({ ownerSessionId, title: "두 번째", sourcePrompt }),
+    ])
+
+    expect(first.ok).toBe(true)
+    expect(second.ok).toBe(true)
+    if (!first.ok || !second.ok) return
+
+    createdProjectIds.push(first.value.project.id, second.value.project.id)
+
+    // Same project either way — one call created it, the other found the
+    // fresh claim and got it back as a duplicate.
+    expect(first.value.project.id).toBe(second.value.project.id)
+    const statuses = [first.value.status, second.value.status].sort()
+    expect(statuses).toEqual(["created", "duplicate"])
+
+    const { data: rows, error } = await rawClient
+      .from("projects")
+      .select("id")
+      .eq("owner_session_id", ownerSessionId)
+    expect(error).toBeNull()
+    expect(rows).toHaveLength(1)
+  })
+
+  it("G-9a · a different prompt from the same session is NOT deduped", async () => {
+    const ownerSessionId = freshSessionId()
+
+    const [first, second] = await Promise.all([
+      store.createProject({
+        ownerSessionId,
+        title: "프롬프트 A",
+        sourcePrompt: "프롬프트 A — idempotency 테스트.",
+      }),
+      store.createProject({
+        ownerSessionId,
+        title: "프롬프트 B",
+        sourcePrompt: "프롬프트 B — idempotency 테스트.",
+      }),
+    ])
+
+    expect(first.ok).toBe(true)
+    expect(second.ok).toBe(true)
+    if (!first.ok || !second.ok) return
+    createdProjectIds.push(first.value.project.id, second.value.project.id)
+
+    expect(first.value.status).toBe("created")
+    expect(second.value.status).toBe("created")
+    expect(first.value.project.id).not.toBe(second.value.project.id)
+  })
+
+  it("G-9a · the same prompt from a different session is NOT deduped", async () => {
+    const sourcePrompt = "세션이 다르면 같은 프롬프트라도 별개 — idempotency 테스트."
+
+    const [first, second] = await Promise.all([
+      store.createProject({
+        ownerSessionId: freshSessionId(),
+        title: "세션 A",
+        sourcePrompt,
+      }),
+      store.createProject({
+        ownerSessionId: freshSessionId(),
+        title: "세션 B",
+        sourcePrompt,
+      }),
+    ])
+
+    expect(first.ok).toBe(true)
+    expect(second.ok).toBe(true)
+    if (!first.ok || !second.ok) return
+    createdProjectIds.push(first.value.project.id, second.value.project.id)
+
+    expect(first.value.status).toBe("created")
+    expect(second.value.status).toBe("created")
+    expect(first.value.project.id).not.toBe(second.value.project.id)
+  })
+
+  it("G-9a · a legitimate resubmit of the same (ownerSessionId, sourcePrompt) after the dedupe window elapses creates a new project", async () => {
+    const ownerSessionId = freshSessionId()
+    const sourcePrompt = "같은 프롬프트, 시간차를 두고 다시 제출 — idempotency 테스트."
+
+    const first = await storeWithShortIdempotencyWindow.createProject({
+      ownerSessionId,
+      title: "첫 제출",
+      sourcePrompt,
+    })
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+    createdProjectIds.push(first.value.project.id)
+    expect(first.value.status).toBe("created")
+
+    // Outlive storeWithShortIdempotencyWindow's window (IDEMPOTENCY_TEST_WINDOW_MS)
+    // so the claim from `first` is stale by the time `second` runs.
+    await new Promise((resolve) =>
+      setTimeout(resolve, IDEMPOTENCY_TEST_WINDOW_MS + 100)
+    )
+
+    const second = await storeWithShortIdempotencyWindow.createProject({
+      ownerSessionId,
+      title: "재제출",
+      sourcePrompt,
+    })
+    expect(second.ok).toBe(true)
+    if (!second.ok) return
+    createdProjectIds.push(second.value.project.id)
+
+    expect(second.value.status).toBe("created")
+    expect(second.value.project.id).not.toBe(first.value.project.id)
+
+    const { data: rows, error } = await rawClient
+      .from("projects")
+      .select("id")
+      .eq("owner_session_id", ownerSessionId)
+    expect(error).toBeNull()
+    expect(rows).toHaveLength(2)
   })
 })
 

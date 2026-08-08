@@ -44,7 +44,7 @@ const GENERIC_STORAGE_ERROR: ComposeActionState = {
 }
 
 type CreateOutcome =
-  | { kind: "created"; projectId: string; runId: string }
+  | { kind: "created"; projectId: string; runId: string | null }
   | { kind: "failed" }
 
 /**
@@ -53,33 +53,36 @@ type CreateOutcome =
  * `compose-panel.tsx` — that guard closes the common case (a second
  * ⌘/Ctrl+Enter or click while the button is visibly disabled), but it
  * can't close every race (e.g. two events firing in the same tick before
- * React re-renders `disabled`, or literally two browser tabs on the same
- * session submitting the same prompt within the same instant). This is
- * the layer that makes a duplicate *incapable* of creating a second
- * project, not just unlikely to.
+ * React re-renders `disabled`, or two server instances behind a load
+ * balancer racing on the same session's request).
  *
- * There's no schema-level idempotency key to lean on here (adding one is a
- * migration — out of scope for this task, and arguably overkill for an
- * anonymous, un-authenticated v0.1), and the only identity a submission
- * carries at all is the `ps_sid` cookie (`requireSessionId`) plus the
- * prompt text itself. So: while a given `(ownerSessionId, prompt)` pair's
- * project creation is still in flight on *this* server instance, a second
- * call for the exact same pair piggy-backs on the same in-flight
- * `Promise` — awaiting (and redirecting to) the one project it creates —
- * instead of calling `store.createProject` a second time. The entry is
- * removed as soon as that work settles (success or failure), so it never
- * blocks a legitimate later resubmission of the same prompt, and it
- * deliberately does not dedupe two different prompts, or two different
- * sessions submitting the same prompt.
+ * The actual guarantee — at most one `projects` row for a given
+ * `(ownerSessionId, sourcePrompt)` pair, no matter which process(es)
+ * handle the concurrent calls — now lives in `@previz/storage`:
+ * `ProjectStore.createProject` is idempotent within a bounded dedupe
+ * window enforced by a unique constraint in Postgres (see
+ * `packages/storage/src/project-store.ts`'s file header and
+ * `supabase/migrations/20260808020202_add_project_idempotency_key.sql`).
+ * That is a real, cross-instance lock; this in-memory map is not needed
+ * for correctness anymore.
  *
- * Caveat, stated rather than hidden: this is a single-process in-memory
- * map. It closes the race within one server instance (true for a single
- * `next start`/dev server, and for how most of a single request's
- * duplicate-submit race actually plays out even behind a load balancer,
- * since both requests typically land in the same warm instance), but it
- * is not a cross-instance lock — a true multi-instance deployment wanting
- * a hard guarantee would still want a DB-level idempotency key. Flagging
- * that rather than quietly overstating what this covers.
+ * It's kept anyway, demoted to a same-process **fast path**: while a given
+ * pair's project creation is still in flight on *this* server instance, a
+ * second call for the exact same pair piggy-backs on the same in-flight
+ * `Promise` instead of making its own round trip to the DB. Two benefits
+ * over always going through the store: (1) it avoids the DB-level guard's
+ * insert+claim-conflict+compensating-delete dance for the common case
+ * (same-process races are the overwhelming majority in practice), and (2)
+ * more importantly, it's the only way a second caller can get the *same*
+ * `runId` as the first — the DB-level guard only has the project row to
+ * hand back, not the workflow run that's already in flight, so a call that
+ * misses this fast path and gets `status: "duplicate"` from the store
+ * redirects into Studio without a `runId` (see `createProjectAndStartWorkflow`
+ * below) rather than starting a second workflow run for the same project.
+ * The entry is removed as soon as the work settles (success or failure),
+ * so it never blocks a legitimate later resubmission of the same prompt,
+ * and — like the DB-level guard underneath it — it does not dedupe two
+ * different prompts, or two different sessions submitting the same prompt.
  */
 const inFlightCreations = new Map<string, Promise<CreateOutcome>>()
 
@@ -106,7 +109,21 @@ async function createProjectAndStartWorkflow(
   if (!created.ok) {
     return { kind: "failed" }
   }
-  const project = created.value
+  const { project, status } = created.value
+
+  if (status === "duplicate") {
+    // The DB-level idempotency guard (see `inFlightCreations`'s doc
+    // comment above) found this exact (ownerSessionId, prompt) already
+    // became a project within the dedupe window — the in-process fast
+    // path above didn't catch it, so this is a cross-instance race. Do
+    // NOT start a second workflow run for it: redirect straight into the
+    // existing project with no `runId`. `/studio/[projectId]` treats
+    // `runId` as optional (`initialRunId`) and falls back to loading the
+    // project's already-stored scene state, which is exactly what should
+    // happen here — the *other* request's run is the one already driving
+    // this project's generation.
+    return { kind: "created", projectId: project.id, runId: null }
+  }
 
   const run = await start(generateSceneWorkflow, [
     {
@@ -179,5 +196,9 @@ export async function createProjectFromPrompt(
     },
   }).catch(() => {})
 
-  redirect(`/studio/${result.projectId}?runId=${result.runId}`)
+  redirect(
+    result.runId
+      ? `/studio/${result.projectId}?runId=${result.runId}`
+      : `/studio/${result.projectId}`
+  )
 }

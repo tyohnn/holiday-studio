@@ -37,6 +37,19 @@ export const rawClient: SupabaseClient = createClient(
 
 export const store: ProjectStore = createProjectStore(rawClient)
 
+/**
+ * Same backing DB, but with a short `idempotencyWindowMs` (see
+ * `project-store.ts`'s `DEFAULT_IDEMPOTENCY_WINDOW_MS` — production uses
+ * 10s). Exists so `projects.test.ts`'s "a legitimate resubmit after the
+ * window elapses creates a new project" case can prove the window actually
+ * expires without a real multi-second `setTimeout` in the suite.
+ */
+export const IDEMPOTENCY_TEST_WINDOW_MS = 200
+export const storeWithShortIdempotencyWindow: ProjectStore = createProjectStore(
+  rawClient,
+  { idempotencyWindowMs: IDEMPOTENCY_TEST_WINDOW_MS }
+)
+
 let reachabilityChecked = false
 
 /**
